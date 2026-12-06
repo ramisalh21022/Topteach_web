@@ -1,0 +1,1982 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>اكتشف عالم طفلك | ToT TOPTEACH</title>
+  <meta name="description" content="نفهم عالم طفلك... لنساعده على النمو بثقة. تجربة تفاعلية ثلاثية الأبعاد لاكتشاف أنماط تعلم وتواصل ومشاعر طفلك." />
+
+  <!-- Google Fonts: Cairo & Tajawal -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            cairo: ['Cairo', 'sans-serif'],
+            tajawal: ['Tajawal', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              turquoise: '#14B8A6',
+              royal: '#2563EB',
+              violet: '#7C3AED',
+              coral: '#F43F5E',
+              yellow: '#F59E0B',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- External Libraries: Three.js, GSAP, Chart.js (with graceful fallbacks built into JS) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
+
+  <style>
+    :root {
+      --bg-grad-1: #eef6ff;
+      --bg-grad-2: #f3e8ff;
+      --bg-grad-3: #e0f2fe;
+      --glass-bg: rgba(255, 255, 255, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.9);
+      --shadow-soft: 0 20px 50px -12px rgba(37, 99, 235, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-family: 'Cairo', 'Tajawal', sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background: radial-gradient(circle at 15% 15%, #e0f7fa 0%, transparent 45%),
+                  radial-gradient(circle at 85% 20%, #ede9fe 0%, transparent 45%),
+                  radial-gradient(circle at 50% 85%, #fef3c7 0%, transparent 50%),
+                  linear-gradient(135deg, #f8fafc 0%, #eff6ff 50%, #f5f3ff 100%);
+      color: #1e293b;
+    }
+
+    /* Fullscreen 3D Canvas Layer */
+    #world-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Fallback Animated Orbs when WebGL/Three.js is disabled or offline */
+    .fallback-sky {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .fallback-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(48px);
+      opacity: 0.45;
+      animation: floatOrb 14s ease-in-out infinite alternate;
+    }
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(35px, -28px) scale(1.12); }
+    }
+
+    /* Glassmorphism Cards */
+    .glass-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1.5px solid var(--glass-border);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .glass-header {
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.9);
+    }
+
+    /* 3D Tilt Card Effect */
+    .tilt-card {
+      transform-style: preserve-3d;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+    }
+
+    /* Brand Logo Reveal Animation */
+    @keyframes logoBounceIn {
+      0% { opacity: 0; transform: scale(0.6) translateY(-20px) rotate(-6deg); }
+      65% { opacity: 1; transform: scale(1.06) translateY(3px) rotate(2deg); }
+      100% { opacity: 1; transform: scale(1) translateY(0) rotate(0deg); }
+    }
+    .logo-reveal {
+      animation: logoBounceIn 0.95s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Floating & Character Micro-Animations */
+    @keyframes gentleFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    .animate-float {
+      animation: gentleFloat 4s ease-in-out infinite;
+    }
+    .animate-float-delayed {
+      animation: gentleFloat 4.6s ease-in-out 1.2s infinite;
+    }
+
+    @keyframes waveHand {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(18deg); }
+      50% { transform: rotate(-10deg); }
+      75% { transform: rotate(16deg); }
+    }
+    .char-wave {
+      transform-origin: 75% 75%;
+      animation: waveHand 2.2s ease-in-out infinite;
+    }
+
+    @keyframes eyeBlink {
+      0%, 92%, 100% { transform: scaleY(1); }
+      95% { transform: scaleY(0.1); }
+    }
+    .char-blink {
+      transform-origin: center;
+      animation: eyeBlink 4.5s infinite;
+    }
+
+    /* Answer Option Card States */
+    .option-card {
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      border: 2px solid rgba(226, 232, 240, 0.9);
+      background: rgba(255, 255, 255, 0.88);
+    }
+    .option-card:hover {
+      transform: translateY(-4px) scale(1.012);
+      border-color: #60a5fa;
+      box-shadow: 0 14px 30px -10px rgba(37, 99, 235, 0.22);
+    }
+    .option-card.selected {
+      background: linear-gradient(135deg, rgba(239, 246, 255, 0.98) 0%, rgba(243, 232, 255, 0.98) 100%);
+      border-color: #7c3aed;
+      box-shadow: 0 16px 34px -8px rgba(124, 58, 237, 0.3), 0 0 0 3px rgba(124, 58, 237, 0.16);
+      transform: scale(1.02);
+    }
+
+    /* Floating Label Input */
+    .floating-group {
+      position: relative;
+    }
+    .floating-input:focus ~ .floating-label,
+    .floating-input:not(:placeholder-shown) ~ .floating-label {
+      top: -0.65rem;
+      right: 0.9rem;
+      font-size: 0.78rem;
+      padding: 0 0.45rem;
+      background: #ffffff;
+      color: #2563eb;
+      font-weight: 700;
+      border-radius: 999px;
+    }
+    .floating-label {
+      position: absolute;
+      top: 0.95rem;
+      right: 1.1rem;
+      color: #64748b;
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    /* Confetti / Sparkle Burst */
+    .sparkle-particle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 60;
+      border-radius: 50%;
+    }
+
+    /* Screen Transitions */
+    .screen-section {
+      display: none;
+      opacity: 0;
+    }
+    .screen-section.active {
+      display: block;
+      opacity: 1;
+    }
+
+    /* Reduced Motion Accessibility */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .animate-float, .animate-float-delayed, .char-wave, .char-blink {
+        animation: none !important;
+      }
+    }
+
+    /* Print / PDF Stylesheet */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      #world-canvas, .fallback-sky, .no-print, #character-stage-container {
+        display: none !important;
+      }
+      .glass-card {
+        background: #ffffff !important;
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        backdrop-filter: none !important;
+        break-inside: avoid;
+      }
+      #screen-results {
+        display: block !important;
+        opacity: 1 !important;
+        padding-top: 0 !important;
+      }
+      .print-only-banner {
+        display: flex !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-violet-200 selection:text-violet-900">
+
+  <!-- Fallback Ambient Sky -->
+  <div class="fallback-sky" aria-hidden="true">
+    <div class="fallback-orb w-80 h-80 bg-teal-300 top-10 right-10"></div>
+    <div class="fallback-orb w-96 h-96 bg-violet-300 top-1/3 left-10" style="animation-delay: 2s;"></div>
+    <div class="fallback-orb w-72 h-72 bg-amber-200 bottom-10 right-1/3" style="animation-delay: 4s;"></div>
+  </div>
+
+  <!-- Real-time 3D Universe Canvas -->
+  <canvas id="world-canvas" aria-hidden="true"></canvas>
+
+  <!-- Floating Notification Toast (Replaces alert) -->
+  <div id="toast-box" role="status" aria-live="polite" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-3 px-5 py-3.5 rounded-2xl bg-slate-900/95 text-white shadow-2xl border border-white/15 backdrop-blur-md transition-all duration-300">
+    <span id="toast-icon" class="text-xl">✨</span>
+    <span id="toast-message" class="text-sm sm:text-base font-semibold"></span>
+  </div>
+
+  <!-- Sticky Glassmorphic Header -->
+  <header class="glass-header sticky top-0 z-40 w-full no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+      <!-- Brand Identity -->
+      <button type="button" onclick="app.goHome()" class="flex items-center gap-3.5 text-right group focus:outline-none">
+        <div class="logo-reveal relative flex flex-col items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-teal-400 via-blue-600 to-violet-600 text-white shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform">
+          <span class="text-lg font-black leading-none tracking-tight">ToT</span>
+          <span class="text-[8px] font-extrabold tracking-widest uppercase mt-0.5 text-amber-200">TOPTEACH</span>
+          <span class="absolute -top-1 -left-1 w-3.5 h-3.5 rounded-full bg-amber-400 border-2 border-white"></span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-lg sm:text-xl font-black bg-gradient-to-l from-blue-700 via-violet-700 to-teal-600 bg-clip-text text-transparent">اكتشف عالم طفلك</span>
+            <span class="hidden md:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-violet-100 text-violet-700">ToT TOPTEACH</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 font-medium">نفهم عالم طفلك... لنساعده على النمو بثقة.</p>
+        </div>
+      </button>
+
+      <!-- Header Right Controls -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div id="header-progress-pill" class="hidden items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-xs sm:text-sm font-bold">
+          <span class="w-2 h-2 rounded-full bg-teal-500 animate-pulse"></span>
+          <span id="header-step-label">رحلة الاكتشاف</span>
+        </div>
+        <button type="button" onclick="app.goHome()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-100/80 border border-slate-200/80 transition">
+          الرئيسية
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 min-h-[calc(100vh-11rem)]">
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 1: IMMERSIVE WELCOME SCREEN                        -->
+    <!-- ========================================================= -->
+    <section id="screen-welcome" class="screen-section active">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center min-h-[74vh]">
+        
+        <!-- Right Column: Headline, Story & CTA -->
+        <div class="lg:col-span-7 space-y-6 text-right order-2 lg:order-1">
+          <!-- Brand Badge -->
+          <div class="inline-flex items-center gap-3 px-4 py-2 rounded-2xl glass-card shadow-sm">
+            <div class="flex flex-col items-center justify-center px-2.5 py-1 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 text-white leading-none">
+              <span class="text-sm font-black">ToT</span>
+              <span class="text-[7px] font-bold tracking-wider text-amber-200">TOPTEACH</span>
+            </div>
+            <span class="text-xs sm:text-sm font-bold text-slate-700">تجربة تربوية تفاعلية ثلاثية الأبعاد للأهل</span>
+          </div>
+
+          <!-- Main Headline -->
+          <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 leading-[1.22]">
+            كل طفل لديه
+            <span class="bg-gradient-to-l from-teal-500 via-blue-600 to-violet-600 bg-clip-text text-transparent">عالم فريد...</span>
+            <br />هيا نكتشفه معاً!
+          </h1>
+
+          <!-- Supporting Text -->
+          <p class="text-base sm:text-xl text-slate-600 leading-relaxed max-w-2xl font-medium">
+            أجب عن مجموعة من الأسئلة البسيطة حول طفلك، واكتشف مؤشرات عن طريقة تواصله وتعلمه وتعبيره عن مشاعره.
+          </p>
+
+          <!-- Feature Highlights Pills -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+            <div class="glass-card rounded-2xl p-3 text-center">
+              <div class="text-2xl mb-1">🧭</div>
+              <div class="text-xs font-extrabold text-slate-800">١٠ مواقف حياتية</div>
+              <div class="text-[11px] text-slate-500">سهلة وممتعة</div>
+            </div>
+            <div class="glass-card rounded-2xl p-3 text-center">
+              <div class="text-2xl mb-1">🌟</div>
+              <div class="text-xs font-extrabold text-slate-800">٥ شخصيات مرشدة</div>
+              <div class="text-[11px] text-slate-500">ترافقك خطوة بخطوة</div>
+            </div>
+            <div class="glass-card rounded-2xl p-3 text-center">
+              <div class="text-2xl mb-1">📊</div>
+              <div class="text-xs font-extrabold text-slate-800">لوحة مؤشرات فورية</div>
+              <div class="text-[11px] text-slate-500">مخصصة لطفلك</div>
+            </div>
+            <div class="glass-card rounded-2xl p-3 text-center">
+              <div class="text-2xl mb-1">🔒</div>
+              <div class="text-xs font-extrabold text-slate-800">خصوصية كاملة</div>
+              <div class="text-[11px] text-slate-500">تعمل على جهازك فقط</div>
+            </div>
+          </div>
+
+          <!-- Primary CTA -->
+          <div class="pt-3 flex flex-wrap items-center gap-4">
+            <button type="button" onclick="app.showChildForm()" class="group relative inline-flex items-center justify-center gap-3 px-8 py-4 sm:px-10 sm:py-5 rounded-3xl text-lg sm:text-xl font-black text-white bg-gradient-to-l from-teal-500 via-blue-600 to-violet-600 shadow-xl shadow-blue-600/30 hover:shadow-2xl hover:shadow-violet-600/35 hover:-translate-y-1 active:translate-y-0 transition-all duration-300 cursor-pointer">
+              <span>ابدأ رحلة الاكتشاف</span>
+              <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/20 group-hover:-translate-x-1.5 transition-transform">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+              </span>
+            </button>
+            <span class="text-xs sm:text-sm text-slate-500 font-semibold">⏱️ يستغرق حوالي ٣ دقائق فقط</span>
+          </div>
+        </div>
+
+        <!-- Left Column: Interactive 3D Character Stage (Lumi + Cast) -->
+        <div class="lg:col-span-5 order-1 lg:order-2">
+          <div class="tilt-card glass-card rounded-[2.25rem] p-6 sm:p-8 relative overflow-hidden text-center">
+            <!-- Decorative Glows -->
+            <div class="absolute -top-12 -right-12 w-40 h-40 rounded-full bg-teal-400/20 blur-2xl"></div>
+            <div class="absolute -bottom-12 -left-12 w-44 h-44 rounded-full bg-violet-500/20 blur-2xl"></div>
+
+            <!-- Floating Badges -->
+            <div class="flex justify-between items-center mb-3 relative z-10">
+              <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-200 animate-float">✨ مرحباً بكم!</span>
+              <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-teal-100 text-teal-800 border border-teal-200 animate-float-delayed">مرشدكم: لومي</span>
+            </div>
+
+            <!-- Lumi 3D-Styled Interactive SVG Avatar + 3D Stage -->
+            <div class="relative mx-auto w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center my-2">
+              <div class="absolute inset-4 rounded-full bg-gradient-to-tr from-sky-200/70 via-violet-200/60 to-amber-100/70 animate-pulse"></div>
+              <div id="welcome-lumi-avatar" class="relative z-10 w-52 h-52 sm:w-60 sm:h-60 animate-float"></div>
+            </div>
+
+            <!-- Speech Bubble from Lumi -->
+            <div class="relative z-10 bg-white/95 rounded-2xl p-4 shadow-md border border-blue-100 mt-2">
+              <p class="text-sm sm:text-base font-bold text-slate-800">
+                "أهلاً! أنا <span class="text-blue-600 font-black">لومي</span>، وسأرافقكم مع أصدقائي لاستكشاف نقاط تميّز طفلكم المدهش!"
+              </p>
+            </div>
+
+            <!-- Mini Cast Preview Strip -->
+            <div class="mt-5 pt-4 border-t border-slate-200/70">
+              <p class="text-xs font-bold text-slate-500 mb-2.5">فريق أصدقاء الاستكشاف في ToT TOPTEACH</p>
+              <div class="flex items-center justify-center gap-2 sm:gap-3 flex-wrap">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold">🌟 لومي</span>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-bold">🔭 كوريو</span>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-bold">🎨 ميلو</span>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-50 text-violet-700 text-xs font-bold">💬 نورا</span>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 text-rose-700 text-xs font-bold">💖 إيمو</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 2: CHILD INFORMATION FORM                          -->
+    <!-- ========================================================= -->
+    <section id="screen-child-info" class="screen-section">
+      <div class="max-w-3xl mx-auto">
+        <div class="glass-card rounded-[2.25rem] p-6 sm:p-10 relative overflow-hidden">
+          <!-- Top Brand Strip -->
+          <div class="flex items-center justify-between gap-4 pb-6 mb-6 border-b border-slate-200/80">
+            <div class="flex items-center gap-3">
+              <div id="info-lumi-mini" class="w-14 h-14 shrink-0"></div>
+              <div>
+                <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-700 mb-1">الخطوة الأولى</span>
+                <h2 class="text-xl sm:text-2xl font-black text-slate-900">تعرّفنا على بطلنا الصغير</h2>
+              </div>
+            </div>
+            <div class="hidden sm:flex flex-col items-center px-3 py-1.5 rounded-xl bg-slate-900 text-white leading-none">
+              <span class="text-sm font-black">ToT</span>
+              <span class="text-[7px] tracking-widest text-amber-300 font-bold">TOPTEACH</span>
+            </div>
+          </div>
+
+          <p class="text-sm sm:text-base text-slate-600 mb-7 font-medium">
+            تساعدنا هذه المعلومات البسيطة في تخصيص التقرير النهائي والأنشطة المقترحة لتناسب مرحلة طفلك العمرية وبيئته.
+          </p>
+
+          <form id="child-info-form" class="space-y-6" novalidate>
+            <!-- Child's First Name (Optional) -->
+            <div class="floating-group">
+              <input type="text" id="child-name" maxlength="30" placeholder=" "
+                class="floating-input w-full px-4 py-3.5 rounded-2xl bg-white/95 border-2 border-slate-200 focus:border-blue-500 focus:outline-none text-slate-900 font-bold text-base transition" />
+              <label for="child-name" class="floating-label text-sm sm:text-base">
+                اسم الطفل الأول (اختياري — مثلاً: آدم، ليان...)
+              </label>
+            </div>
+
+            <!-- Child's Age (Required) -->
+            <div>
+              <label for="child-age" class="block text-sm font-extrabold text-slate-800 mb-2">
+                عمر الطفل <span class="text-rose-500">*</span>
+              </label>
+              <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5" id="age-pills-container">
+                <!-- Populated dynamically by JS for ages 3 to 14 -->
+              </div>
+              <input type="hidden" id="child-age" required />
+            </div>
+
+            <!-- Gender (Optional) -->
+            <div>
+              <span class="block text-sm font-extrabold text-slate-800 mb-2">الجنس (اختياري)</span>
+              <div class="grid grid-cols-3 gap-3">
+                <label class="cursor-pointer">
+                  <input type="radio" name="child-gender" value="boy" class="peer sr-only" />
+                  <div class="p-3.5 rounded-2xl border-2 border-slate-200 bg-white/90 text-center font-bold text-slate-700 peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-checked:text-blue-800 transition flex flex-col items-center gap-1">
+                    <span class="text-2xl">👦</span>
+                    <span class="text-sm">ولد</span>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="child-gender" value="girl" class="peer sr-only" />
+                  <div class="p-3.5 rounded-2xl border-2 border-slate-200 bg-white/90 text-center font-bold text-slate-700 peer-checked:border-violet-600 peer-checked:bg-violet-50 peer-checked:text-violet-800 transition flex flex-col items-center gap-1">
+                    <span class="text-2xl">👧</span>
+                    <span class="text-sm">بنت</span>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="child-gender" value="unspecified" checked class="peer sr-only" />
+                  <div class="p-3.5 rounded-2xl border-2 border-slate-200 bg-white/90 text-center font-bold text-slate-700 peer-checked:border-teal-600 peer-checked:bg-teal-50 peer-checked:text-teal-800 transition flex flex-col items-center gap-1">
+                    <span class="text-2xl">🌈</span>
+                    <span class="text-xs sm:text-sm">عدم التحديد</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Observation Context (Required) -->
+            <div>
+              <span class="block text-sm font-extrabold text-slate-800 mb-2">
+                أين تلاحظ سلوك الطفل غالباً؟ <span class="text-rose-500">*</span>
+              </span>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label class="cursor-pointer">
+                  <input type="radio" name="obs-context" value="في المنزل" class="peer sr-only" />
+                  <div class="p-4 rounded-2xl border-2 border-slate-200 bg-white/90 text-center font-bold text-slate-700 peer-checked:border-teal-600 peer-checked:bg-teal-50 peer-checked:text-teal-900 transition flex items-center justify-center gap-2.5">
+                    <span class="text-2xl">🏡</span>
+                    <span>في المنزل</span>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="obs-context" value="في المدرسة أو الروضة" class="peer sr-only" />
+                  <div class="p-4 rounded-2xl border-2 border-slate-200 bg-white/90 text-center font-bold text-slate-700 peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-checked:text-blue-900 transition flex items-center justify-center gap-2.5">
+                    <span class="text-2xl">🏫</span>
+                    <span>في المدرسة / الروضة</span>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="obs-context" value="في المنزل والمدرسة معاً" checked class="peer sr-only" />
+                  <div class="p-4 rounded-2xl border-2 border-slate-200 bg-white/90 text-center font-bold text-slate-700 peer-checked:border-violet-600 peer-checked:bg-violet-50 peer-checked:text-violet-900 transition flex items-center justify-center gap-2.5">
+                    <span class="text-2xl">🌍</span>
+                    <span>كلاهما معاً</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Privacy Reassurance -->
+            <div class="flex items-center gap-3 p-3.5 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-xs sm:text-sm font-semibold">
+              <span class="text-lg">🛡️</span>
+              <span>جميع البيانات تبقى في متصفحك فقط ولا يتم إرسالها لأي جهة خارجية.</span>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+              <button type="button" onclick="app.goHome()" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+                العودة للترحيب
+              </button>
+              <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl text-base sm:text-lg font-black text-white bg-gradient-to-l from-blue-600 to-violet-600 shadow-lg shadow-blue-600/25 hover:shadow-xl hover:-translate-y-0.5 transition">
+                <span>الانتقال إلى الأسئلة (١٠ أسئلة)</span>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 3: INTERACTIVE 10-QUESTION ASSESSMENT              -->
+    <!-- ========================================================= -->
+    <section id="screen-quiz" class="screen-section">
+      <div class="max-w-4xl mx-auto space-y-6">
+
+        <!-- Progress Header Card -->
+        <div class="glass-card rounded-3xl p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div class="flex items-center gap-2.5">
+              <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-violet-600 text-white font-black text-sm" id="q-badge-num">١</span>
+              <div>
+                <div class="text-sm sm:text-base font-black text-slate-900" id="q-counter-text">السؤال ١ من ١٠</div>
+                <div class="text-xs text-slate-500 font-semibold" id="q-domain-label">محور الملاحظة</div>
+              </div>
+            </div>
+
+            <!-- Brand Mini Pill -->
+            <div class="flex items-center gap-2 px-3 py-1 rounded-xl bg-white/90 border border-slate-200">
+              <span class="text-xs font-black text-blue-700">ToT TOPTEACH</span>
+              <span class="text-slate-300">|</span>
+              <span class="text-xs font-bold text-violet-700" id="q-child-tag">رحلة الاستكشاف</span>
+            </div>
+          </div>
+
+          <!-- Animated Progress Bar -->
+          <div class="w-full h-3.5 bg-slate-200/80 rounded-full overflow-hidden p-0.5">
+            <div id="quiz-progress-bar" class="h-full rounded-full bg-gradient-to-l from-teal-400 via-blue-500 to-violet-600 transition-all duration-500 ease-out" style="width: 10%;"></div>
+          </div>
+        </div>
+
+        <!-- Character Guide & Encouraging Speech Bubble -->
+        <div class="glass-card rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-4 border-2 border-white">
+          <div id="quiz-character-avatar" class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 animate-float"></div>
+          <div class="flex-1 text-center sm:text-right">
+            <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full text-xs font-extrabold mb-1.5" id="quiz-char-badge">
+              <span>🌟 لومي يرافقك</span>
+            </div>
+            <p class="text-sm sm:text-base font-bold text-slate-800 leading-relaxed" id="quiz-char-message">
+              كل إجابة تختارها تقرّبنا أكثر من فهم أسلوب طفلك الرائع!
+            </p>
+          </div>
+        </div>
+
+        <!-- Single Question Card (3D Tilt) -->
+        <div id="question-card-wrapper" class="tilt-card glass-card rounded-[2.25rem] p-6 sm:p-9">
+          <h2 id="question-text" class="text-xl sm:text-2xl lg:text-[1.7rem] font-black text-slate-900 leading-snug mb-6">
+            <!-- Question Title -->
+          </h2>
+
+          <!-- 4 Selectable Answer Cards -->
+          <div id="options-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4" role="radiogroup" aria-labelledby="question-text">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Navigation Footer -->
+          <div class="mt-8 pt-6 border-t border-slate-200/80 flex items-center justify-between gap-4">
+            <button type="button" id="btn-prev" onclick="app.prevQuestion()" class="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 shadow-sm transition disabled:opacity-40 disabled:pointer-events-none">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+              <span>السابق</span>
+            </button>
+
+            <button type="button" id="btn-next" onclick="app.nextQuestion()" class="inline-flex items-center gap-2.5 px-7 py-3.5 sm:px-9 sm:py-4 rounded-2xl font-black text-white bg-gradient-to-l from-blue-600 to-violet-600 shadow-lg shadow-blue-600/25 hover:shadow-xl hover:-translate-y-0.5 transition">
+              <span id="btn-next-label">التالي</span>
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 4: PERSONALIZED RESULTS DASHBOARD                  -->
+    <!-- ========================================================= -->
+    <section id="screen-results" class="screen-section space-y-8">
+
+      <!-- Print-Only Brand Header -->
+      <div class="print-only-banner hidden items-center justify-between border-b-2 border-blue-600 pb-4 mb-6">
+        <div>
+          <h1 class="text-2xl font-black text-slate-900">تقرير استكشاف عالم الطفل — ToT TOPTEACH</h1>
+          <p class="text-sm text-slate-600">نفهم عالم طفلك... لنساعده على النمو بثقة.</p>
+        </div>
+        <div class="text-left font-black text-blue-700 text-xl">ToT TOPTEACH</div>
+      </div>
+
+      <!-- A. Child Overview Hero Card -->
+      <div class="glass-card rounded-[2.25rem] p-6 sm:p-10 relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-72 h-72 bg-gradient-to-br from-teal-300/25 via-blue-400/20 to-violet-400/25 rounded-full blur-3xl -translate-x-1/3 -translate-y-1/3"></div>
+
+        <div class="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div class="space-y-3 max-w-2xl">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gradient-to-l from-teal-500/15 to-violet-500/15 border border-violet-200 text-violet-800 text-xs sm:text-sm font-extrabold">
+              <span>✨ بطاقة الاستكشاف الشخصية</span>
+              <span>•</span>
+              <span>ToT TOPTEACH</span>
+            </div>
+
+            <h1 class="text-2xl sm:text-4xl font-black text-slate-900 leading-tight" id="res-hero-title">
+              عالم طفلك المليء بالإمكانات
+            </h1>
+
+            <p class="text-sm sm:text-base text-slate-700 leading-relaxed font-medium" id="res-intro-text">
+              <!-- Personalized Intro -->
+            </p>
+
+            <!-- Metadata Pills -->
+            <div class="flex flex-wrap items-center gap-2.5 pt-2">
+              <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/90 border border-slate-200 text-xs sm:text-sm font-bold text-slate-800">
+                <span>🧸 الاسم:</span>
+                <strong id="res-meta-name" class="text-blue-700">-</strong>
+              </span>
+              <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/90 border border-slate-200 text-xs sm:text-sm font-bold text-slate-800">
+                <span>🎂 العمر:</span>
+                <strong id="res-meta-age" class="text-violet-700">-</strong>
+              </span>
+              <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/90 border border-slate-200 text-xs sm:text-sm font-bold text-slate-800">
+                <span>🏡 بيئة الملاحظة:</span>
+                <strong id="res-meta-context" class="text-teal-700">-</strong>
+              </span>
+              <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/90 border border-slate-200 text-xs sm:text-sm font-bold text-slate-800">
+                <span>📅 التاريخ:</span>
+                <strong id="res-meta-date" class="text-slate-700">-</strong>
+              </span>
+            </div>
+          </div>
+
+          <!-- Visual Overview Chart Box -->
+          <div class="w-full lg:w-72 shrink-0 bg-white/90 rounded-3xl p-4 border border-slate-200/90 shadow-sm text-center">
+            <div class="text-xs font-extrabold text-slate-600 mb-2">خريطة التوازن التفاعلية</div>
+            <div class="relative h-52 w-full flex items-center justify-center">
+              <canvas id="results-radar-chart"></canvas>
+              <div id="chart-fallback-svg" class="hidden w-full h-full flex items-center justify-center"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- B. Four Developmental Observation Areas -->
+      <div>
+        <div class="flex items-center justify-between mb-4 px-1">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900">مؤشرات الملاحظة التربوية الأربعة</h2>
+            <p class="text-xs sm:text-sm text-slate-600 font-medium">قراءة وصفية لأنماط الاستجابة اليومية وليست تقييماً رقمياً أو تشخيصاً.</p>
+          </div>
+        </div>
+
+        <div id="four-areas-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Populated dynamically with 4 rich 3D-tilt cards -->
+        </div>
+      </div>
+
+      <!-- C. Personalized Parent Guide -->
+      <div class="glass-card rounded-[2.25rem] p-6 sm:p-9 space-y-8">
+        <div class="border-b border-slate-200/80 pb-4">
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 mb-2">دليل الأهل المخصص</span>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900">خطوات عملية لدعم نمو طفلك بثقة</h2>
+        </div>
+
+        <!-- Strengths & Growth Areas -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- 3 Observed Strengths -->
+          <div class="rounded-3xl bg-gradient-to-br from-teal-50/90 to-emerald-50/90 border border-teal-200/80 p-6">
+            <h3 class="text-lg font-black text-teal-900 flex items-center gap-2 mb-4">
+              <span class="text-2xl">🌟</span>
+              <span>٣ نقاط قوة وميول إيجابية ملحوظة</span>
+            </h3>
+            <ul id="guide-strengths" class="space-y-3 text-sm sm:text-base text-slate-800 font-medium"></ul>
+          </div>
+
+          <!-- 3 Areas to Explore Further -->
+          <div class="rounded-3xl bg-gradient-to-br from-violet-50/90 to-blue-50/90 border border-violet-200/80 p-6">
+            <h3 class="text-lg font-black text-violet-900 flex items-center gap-2 mb-4">
+              <span class="text-2xl">🔭</span>
+              <span>٣ جوانب يمكن استكشافها ودعمها أكثر</span>
+            </h3>
+            <ul id="guide-explore" class="space-y-3 text-sm sm:text-base text-slate-800 font-medium"></ul>
+          </div>
+        </div>
+
+        <!-- 5 Practical Home Activities -->
+        <div class="rounded-3xl bg-white/90 border border-slate-200/90 p-6">
+          <h3 class="text-lg font-black text-slate-900 flex items-center gap-2 mb-4">
+            <span class="text-2xl">🎨</span>
+            <span>٥ أنشطة عملية ممتعة يمكنك تجربتها في المنزل</span>
+          </h3>
+          <div id="guide-activities" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- 3 Positive Communication Tips -->
+        <div class="rounded-3xl bg-gradient-to-l from-amber-50/90 to-rose-50/80 border border-amber-200/80 p-6">
+          <h3 class="text-lg font-black text-amber-950 flex items-center gap-2 mb-4">
+            <span class="text-2xl">💬</span>
+            <span>٣ نصائح للتواصل الإيجابي اليومي</span>
+          </h3>
+          <div id="guide-tips" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- Encouraging Closing Note -->
+        <div class="text-center p-5 rounded-2xl bg-blue-600/5 border border-blue-200/70">
+          <p id="guide-closing" class="text-base sm:text-lg font-extrabold text-blue-950"></p>
+        </div>
+      </div>
+
+      <!-- D. Final Animated Celebration Scene (All 5 Characters) -->
+      <div class="glass-card rounded-[2.25rem] p-6 sm:p-10 text-center relative overflow-hidden">
+        <div class="absolute inset-0 bg-gradient-to-r from-teal-500/10 via-violet-500/10 to-amber-500/10 pointer-events-none"></div>
+        <div class="relative z-10 space-y-5">
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white shadow-sm border border-amber-200 text-amber-700 text-xs sm:text-sm font-black">
+            🎉 احتفال فريق ToT TOPTEACH معكم!
+          </div>
+
+          <!-- All 5 Characters Celebrating -->
+          <div id="celebration-cast-row" class="grid grid-cols-2 sm:grid-cols-5 gap-4 max-w-4xl mx-auto pt-2">
+            <!-- Rendered by JS -->
+          </div>
+
+          <blockquote class="text-2xl sm:text-3xl font-black bg-gradient-to-l from-blue-700 via-violet-700 to-teal-600 bg-clip-text text-transparent pt-2">
+            "كل طفل عالم يستحق أن نكتشفه بحب."
+          </blockquote>
+        </div>
+      </div>
+
+      <!-- E. Export, Print & Navigation Actions -->
+      <div class="glass-card rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-center gap-3 sm:gap-4 no-print">
+        <button type="button" onclick="app.exportReport()" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl font-black text-white bg-gradient-to-l from-teal-500 to-blue-600 shadow-lg shadow-blue-600/20 hover:-translate-y-0.5 transition">
+          <span>📄 تحميل التقرير (PDF)</span>
+        </button>
+        <button type="button" onclick="window.print()" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-slate-800 bg-white hover:bg-slate-50 border border-slate-200 shadow-sm transition">
+          <span>🖨️ طباعة النتائج</span>
+        </button>
+        <button type="button" onclick="app.restartQuiz()" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-violet-800 bg-violet-50 hover:bg-violet-100 border border-violet-200 transition">
+          <span>🔄 إعادة الاختبار</span>
+        </button>
+        <button type="button" onclick="app.goHome()" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+          <span>🏠 العودة للرئيسية</span>
+        </button>
+      </div>
+
+      <!-- F. Mandatory Responsible Disclaimer -->
+      <div class="rounded-2xl bg-slate-900/90 text-slate-100 p-5 text-center border border-slate-700/80 shadow-lg">
+        <p class="text-xs sm:text-sm leading-relaxed font-medium">
+          <strong class="text-amber-300">تنويه مهم:</strong>
+          هذه التجربة أداة مبسطة لملاحظة بعض أنماط السلوك والتعلم والتواصل، وليست اختباراً نفسياً أو تشخيصاً طبياً. تختلف استجابات الأطفال حسب العمر والبيئة والموقف.
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Brand Footer -->
+  <footer class="relative z-10 mt-12 border-t border-slate-200/80 bg-white/75 backdrop-blur-md no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+        <div class="flex items-center gap-3.5">
+          <div class="flex flex-col items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-500 via-blue-600 to-violet-600 text-white shadow">
+            <span class="text-base font-black leading-none">ToT</span>
+            <span class="text-[7px] font-bold tracking-widest text-amber-200 mt-0.5">TOPTEACH</span>
+          </div>
+          <div>
+            <div class="font-black text-slate-900">ToT TOPTEACH — اكتشف عالم طفلك</div>
+            <div class="text-xs sm:text-sm text-slate-600">نفهم عالم طفلك... لنساعده على النمو بثقة.</div>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-500 max-w-xl text-center md:text-left leading-relaxed">
+          هذه التجربة أداة مبسطة لملاحظة بعض أنماط السلوك والتعلم والتواصل، وليست اختباراً نفسياً أو تشخيصاً طبياً. تختلف استجابات الأطفال حسب العمر والبيئة والموقف.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION LOGIC, 3D ENGINE & ASSESSMENT DATA            -->
+  <!-- ========================================================= -->
+  <script>
+    /**
+     * 1. CHARACTER SYSTEM (SVG 3D-Styled Avatars + Personality Metadata)
+     */
+    const CHARACTERS = {
+      lumi: {
+        id: 'lumi',
+        name: 'لومي',
+        role: 'المرشد الودود',
+        color: '#2563EB',
+        bgPill: 'bg-blue-100 text-blue-800',
+        svg: `
+          <svg viewBox="0 0 200 200" class="w-full h-full drop-shadow-lg" aria-label="لومي">
+            <defs>
+              <radialGradient id="lumiFace" cx="40%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#FFE7D1"/>
+                <stop offset="100%" stop-color="#F7C59F"/>
+              </radialGradient>
+              <linearGradient id="lumiShirt" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#38BDF8"/>
+                <stop offset="100%" stop-color="#2563EB"/>
+              </linearGradient>
+            </defs>
+            <!-- Soft Aura -->
+            <circle cx="100" cy="105" r="78" fill="#DBEAFE" opacity="0.55"/>
+            <!-- Waving Arm -->
+            <g class="char-wave">
+              <path d="M148 135 Q176 105 168 82" stroke="#F7C59F" stroke-width="14" stroke-linecap="round" fill="none"/>
+              <circle cx="168" cy="80" r="9" fill="#FFE7D1"/>
+            </g>
+            <!-- Body -->
+            <path d="M55 182 C55 142, 145 142, 145 182 Z" fill="url(#lumiShirt)"/>
+            <polygon points="100,148 104,158 115,158 106,164 109,174 100,168 91,174 94,164 85,158 96,158" fill="#FBBF24"/>
+            <!-- Head -->
+            <circle cx="100" cy="95" r="46" fill="url(#lumiFace)"/>
+            <!-- Hair -->
+            <path d="M54 88 C52 44, 148 44, 146 88 C136 66, 114 64, 100 72 C84 62, 64 68, 54 88 Z" fill="#1E293B"/>
+            <path d="M95 48 Q106 30 116 48" stroke="#1E293B" stroke-width="7" stroke-linecap="round" fill="none"/>
+            <!-- Eyes -->
+            <g class="char-blink">
+              <circle cx="83" cy="94" r="6" fill="#0F172A"/>
+              <circle cx="117" cy="94" r="6" fill="#0F172A"/>
+              <circle cx="85" cy="92" r="2.2" fill="#FFFFFF"/>
+              <circle cx="119" cy="92" r="2.2" fill="#FFFFFF"/>
+            </g>
+            <!-- Cheeks & Smile -->
+            <ellipse cx="72" cy="105" rx="7" ry="4" fill="#FDA4AF" opacity="0.65"/>
+            <ellipse cx="128" cy="105" rx="7" ry="4" fill="#FDA4AF" opacity="0.65"/>
+            <path d="M86 111 Q100 125 114 111" stroke="#9A3412" stroke-width="4" stroke-linecap="round" fill="none"/>
+          </svg>
+        `
+      },
+      curio: {
+        id: 'curio',
+        name: 'كوريو',
+        role: 'مستكشف الفضول',
+        color: '#0D9488',
+        bgPill: 'bg-teal-100 text-teal-800',
+        svg: `
+          <svg viewBox="0 0 200 200" class="w-full h-full drop-shadow-lg" aria-label="كوريو">
+            <defs>
+              <linearGradient id="curioBody" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#2DD4BF"/>
+                <stop offset="100%" stop-color="#0F766E"/>
+              </linearGradient>
+            </defs>
+            <circle cx="100" cy="105" r="78" fill="#CCFBF1" opacity="0.6"/>
+            <path d="M55 182 C55 142, 145 142, 145 182 Z" fill="url(#curioBody)"/>
+            <circle cx="100" cy="96" r="45" fill="#FDE68A"/>
+            <!-- Explorer Hat -->
+            <ellipse cx="100" cy="58" rx="54" ry="11" fill="#F59E0B"/>
+            <path d="M68 58 C68 35, 132 35, 132 58 Z" fill="#D97706"/>
+            <!-- Glasses -->
+            <circle cx="82" cy="95" r="13" stroke="#0F172A" stroke-width="4" fill="#FFFFFF"/>
+            <circle cx="118" cy="95" r="13" stroke="#0F172A" stroke-width="4" fill="#FFFFFF"/>
+            <line x1="95" y1="95" x2="105" y2="95" stroke="#0F172A" stroke-width="4"/>
+            <g class="char-blink">
+              <circle cx="82" cy="95" r="5" fill="#0F172A"/>
+              <circle cx="118" cy="95" r="5" fill="#0F172A"/>
+              <circle cx="84" cy="93" r="2" fill="#FFFFFF"/>
+              <circle cx="120" cy="93" r="2" fill="#FFFFFF"/>
+            </g>
+            <path d="M88 116 Q100 127 112 116" stroke="#78350F" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <!-- Magnifying Glass -->
+            <circle cx="154" cy="130" r="15" stroke="#2563EB" stroke-width="5" fill="#E0F2FE" opacity="0.85"/>
+            <line x1="143" y1="141" x2="132" y2="155" stroke="#1E3A8A" stroke-width="6" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      milo: {
+        id: 'milo',
+        name: 'ميلو',
+        role: 'فنان الإبداع والخيال',
+        color: '#D97706',
+        bgPill: 'bg-amber-100 text-amber-800',
+        svg: `
+          <svg viewBox="0 0 200 200" class="w-full h-full drop-shadow-lg" aria-label="ميلو">
+            <circle cx="100" cy="105" r="78" fill="#FEF3C7" opacity="0.65"/>
+            <path d="M55 182 C55 142, 145 142, 145 182 Z" fill="#F59E0B"/>
+            <circle cx="100" cy="96" r="45" fill="#FED7AA"/>
+            <!-- Artist Beret -->
+            <ellipse cx="106" cy="54" rx="44" ry="16" transform="rotate(-12 106 54)" fill="#7C3AED"/>
+            <circle cx="112" cy="38" r="5" fill="#7C3AED"/>
+            <g class="char-blink">
+              <circle cx="83" cy="95" r="6" fill="#1E293B"/>
+              <circle cx="117" cy="95" r="6" fill="#1E293B"/>
+              <circle cx="85" cy="93" r="2" fill="#FFFFFF"/>
+              <circle cx="119" cy="93" r="2" fill="#FFFFFF"/>
+            </g>
+            <path d="M85 113 Q100 128 115 113" stroke="#9A3412" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <!-- Paintbrush -->
+            <line x1="142" y1="156" x2="168" y2="112" stroke="#92400E" stroke-width="6" stroke-linecap="round"/>
+            <path d="M165 114 C168 100, 180 100, 174 116 Z" fill="#F43F5E"/>
+          </svg>
+        `
+      },
+      nora: {
+        id: 'nora',
+        name: 'نورا',
+        role: 'صديقة التواصل',
+        color: '#7C3AED',
+        bgPill: 'bg-violet-100 text-violet-800',
+        svg: `
+          <svg viewBox="0 0 200 200" class="w-full h-full drop-shadow-lg" aria-label="نورا">
+            <circle cx="100" cy="105" r="78" fill="#EDE9FE" opacity="0.65"/>
+            <!-- Pigtails -->
+            <circle cx="52" cy="82" r="18" fill="#4C1D95"/>
+            <circle cx="148" cy="82" r="18" fill="#4C1D95"/>
+            <path d="M55 182 C55 142, 145 142, 145 182 Z" fill="#8B5CF6"/>
+            <circle cx="100" cy="96" r="45" fill="#FFE4E6"/>
+            <path d="M55 88 C58 46, 142 46, 145 88 C126 68, 74 68, 55 88 Z" fill="#4C1D95"/>
+            <g class="char-blink">
+              <circle cx="83" cy="96" r="6" fill="#1E1B4B"/>
+              <circle cx="117" cy="96" r="6" fill="#1E1B4B"/>
+              <circle cx="85" cy="94" r="2.2" fill="#FFFFFF"/>
+              <circle cx="119" cy="94" r="2.2" fill="#FFFFFF"/>
+            </g>
+            <ellipse cx="71" cy="106" rx="7" ry="4" fill="#F9A8D4" opacity="0.7"/>
+            <ellipse cx="129" cy="106" rx="7" ry="4" fill="#F9A8D4" opacity="0.7"/>
+            <path d="M86 112 Q100 126 114 112" stroke="#9D174D" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <!-- Mini Speech Heart -->
+            <rect x="142" y="42" width="34" height="24" rx="10" fill="#FFFFFF" stroke="#8B5CF6" stroke-width="3"/>
+            <text x="159" y="59" text-anchor="middle" font-size="13">💬</text>
+          </svg>
+        `
+      },
+      emo: {
+        id: 'emo',
+        name: 'إيمو',
+        role: 'رفيق المشاعر الدافئة',
+        color: '#E11D48',
+        bgPill: 'bg-rose-100 text-rose-800',
+        svg: `
+          <svg viewBox="0 0 200 200" class="w-full h-full drop-shadow-lg" aria-label="إيمو">
+            <circle cx="100" cy="105" r="78" fill="#FFE4E6" opacity="0.65"/>
+            <path d="M55 182 C55 142, 145 142, 145 182 Z" fill="#F43F5E"/>
+            <circle cx="100" cy="96" r="45" fill="#FFEDD5"/>
+            <!-- Curly Cloud Hair -->
+            <circle cx="72" cy="58" r="16" fill="#9F1239"/>
+            <circle cx="100" cy="50" r="19" fill="#9F1239"/>
+            <circle cx="128" cy="58" r="16" fill="#9F1239"/>
+            <g class="char-blink">
+              <circle cx="83" cy="96" r="6" fill="#1E293B"/>
+              <circle cx="117" cy="96" r="6" fill="#1E293B"/>
+              <circle cx="85" cy="94" r="2" fill="#FFFFFF"/>
+              <circle cx="119" cy="94" r="2" fill="#FFFFFF"/>
+            </g>
+            <path d="M87 113 Q100 125 113 113" stroke="#9F1239" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <!-- Floating Heart -->
+            <text x="155" y="65" text-anchor="middle" font-size="24">💖</text>
+          </svg>
+        `
+      }
+    };
+
+    /**
+     * 2. TEN THOUGHTFUL, BALANCED ASSESSMENT QUESTIONS
+     * Dimensions:
+     * - comm: التواصل والتفاعل الاجتماعي
+     * - emo: التعبير العاطفي وفهم المشاعر
+     * - learn: تفضيلات التعلم والفضول المعرفي
+     * - adapt: المثابرة والمرونة والتكيف
+     */
+    const QUESTIONS = [
+      {
+        id: 1,
+        domain: 'التفاعل الاجتماعي والتواصل',
+        character: 'nora',
+        encouragement: 'تقول نورا: لكل طفل إيقاعه الخاص في الترحيب بالآخرين، وكل أسلوب يحمل جمالاً مختلفاً!',
+        text: 'عندما يلتقي طفلك بأشخاص جدد أو أطفال غير مألوفين في مكان ما، كيف يتصرف غالباً؟',
+        options: [
+          { icon: '🤗', text: 'يبادر بالابتسام والحديث أو الانضمام للعب بسرعة', weights: { comm: 4, emo: 3, learn: 2, adapt: 3 } },
+          { icon: '👀', text: 'يراقب المكان بهدوء أولاً ثم يندمج تدريجياً عندما يشعر بالأمان', weights: { comm: 3, emo: 3, learn: 4, adapt: 3 } },
+          { icon: '🧸', text: 'يفضّل البقاء بالقرب منك في البداية مع تفاعل لطيف من مسافة مريحة', weights: { comm: 2, emo: 4, learn: 2, adapt: 2 } },
+          { icon: '🎨', text: 'ينشغل بلعبة أو نشاط جانبي ويدعو الآخرين لمشاركته بطريقته', weights: { comm: 3, emo: 2, learn: 3, adapt: 3 } }
+        ]
+      },
+      {
+        id: 2,
+        domain: 'المثابرة والاستجابة للتحديات',
+        character: 'curio',
+        encouragement: 'يقول كوريو: التحديات الجديدة هي بوابة الاكتشاف! كيف يتعامل معها بطلك الصغير؟',
+        text: 'عندما يواجه طفلك لعبة تركيب جديدة أو مهمة تتطلب تفكيراً إضافياً، ماذا يفعل عادةً؟',
+        options: [
+          { icon: '🚀', text: 'يتحمّس فوراً لتجربتها ويبحث عن الحلول بنفسه', weights: { comm: 2, emo: 3, learn: 4, adapt: 4 } },
+          { icon: '🧩', text: 'يجرّب بهدوء عدة محاولات ويغيّر طريقته إذا لم تنجح الأولى', weights: { comm: 2, emo: 3, learn: 4, adapt: 4 } },
+          { icon: '🤝', text: 'يطلب منك أن تبدأ معه الخطوة الأولى ثم يكمل بثقة', weights: { comm: 4, emo: 3, learn: 3, adapt: 3 } },
+          { icon: '⏳', text: 'يأخذ استراحة قصيرة ليفكّر ثم يعود للمحاولة في وقت لاحق', weights: { comm: 2, emo: 4, learn: 3, adapt: 3 } }
+        ]
+      },
+      {
+        id: 3,
+        domain: 'الفضول المعرفي والاهتمامات',
+        character: 'milo',
+        encouragement: 'يقول ميلو: ما يجذب انتباه الطفل يكشف لنا عن شغفه وطريقة تفكيره المبدعة!',
+        text: 'ما نوع الأنشطة التي تجذب انتباه طفلك وتجعله يقضي وقتاً طويلاً مستمتعاً بها؟',
+        options: [
+          { icon: '🔬', text: 'الاستكشاف وفك وتركيب الأشياء وطرح أسئلة "لماذا وكيف؟"', weights: { comm: 3, emo: 2, learn: 4, adapt: 3 } },
+          { icon: '🖌️', text: 'الرسم والتلوين والتخيل وتأليف القصص والأدوار التمثيلية', weights: { comm: 3, emo: 4, learn: 4, adapt: 3 } },
+          { icon: '⚽', text: 'الألعاب الحركية والرياضية والأنشطة التي تتطلب طاقة وتفاعلاً', weights: { comm: 4, emo: 3, learn: 3, adapt: 4 } },
+          { icon: '📚', text: 'الكتب المصورة والألغاز الهادئة والألعاب المنظمة ذات القواعد الواضحة', weights: { comm: 2, emo: 3, learn: 4, adapt: 3 } }
+        ]
+      },
+      {
+        id: 4,
+        domain: 'التعبير العاطفي وفهم المشاعر',
+        character: 'emo',
+        encouragement: 'يقول إيمو: المشاعر لغة القلب الجميلة، وكل طفل يعبّر عنها بأسلوبه الصادق.',
+        text: 'كيف يعبّر طفلك عن مشاعره عندما يكون سعيداً جداً أو منزعجاً من موقف ما؟',
+        options: [
+          { icon: '🗣️', text: 'يتحدث بوضوح عمّا يشعر به ويسمّي مشاعره بكلمات بسيطة', weights: { comm: 4, emo: 4, learn: 3, adapt: 3 } },
+          { icon: '🎭', text: 'تظهر مشاعره بوضوح في تعابير وجهه وحركاته ونبرة صوته', weights: { comm: 3, emo: 4, learn: 2, adapt: 3 } },
+          { icon: '🖍️', text: 'يعبّر عن مشاعره من خلال اللعب أو الرسم أو التقرب لاحتضانك', weights: { comm: 3, emo: 4, learn: 3, adapt: 3 } },
+          { icon: '🌙', text: 'يميل للهدوء والانفراد قليلاً ثم يشاركك ما حدث عندما يهدأ', weights: { comm: 2, emo: 3, learn: 3, adapt: 4 } }
+        ]
+      },
+      {
+        id: 5,
+        domain: 'المرونة عند مواجهة العقبات',
+        character: 'lumi',
+        encouragement: 'يقول لومي: لحظات التعثّر البسيطة تعلّم أطفالنا كيف ينهضون بمرونة وثقة.',
+        text: 'عندما لا ينجح أمر ما يحاول طفلك فعله (مثل سقوط برج المكعبات)، كيف يستجيب غالباً؟',
+        options: [
+          { icon: '🏗️', text: 'يعيد المحاولة مباشرة بابتسامة أو فضول لمعرفة سبب السقوط', weights: { comm: 2, emo: 3, learn: 4, adapt: 4 } },
+          { icon: '💬', text: 'يعبّر عن انزعاجه لحظياً ثم يتقبل المساعدة أو التشجيع ويعود', weights: { comm: 4, emo: 4, learn: 3, adapt: 3 } },
+          { icon: '🔄', text: 'يبتكر فكرة بديلة أو يحوّل الموقف إلى لعبة مختلفة تماماً', weights: { comm: 3, emo: 3, learn: 4, adapt: 4 } },
+          { icon: '🫂', text: 'يحتاج إلى كلمة طمأنينة واحتواء عاطفي قبل أن يجرب من جديد', weights: { comm: 3, emo: 4, learn: 2, adapt: 2 } }
+        ]
+      },
+      {
+        id: 6,
+        domain: 'أسلوب المشاركة الاجتماعية',
+        character: 'nora',
+        encouragement: 'تقول نورا: اللعب الفردي يغذي التركيز، واللعب الجماعي ينمي روح الفريق!',
+        text: 'في أوقات اللعب والأنشطة اليومية، ماذا يفضّل طفلك في معظم الأوقات؟',
+        options: [
+          { icon: '👫', text: 'الألعاب الجماعية والتعاون مع الإخوة أو الأصدقاء', weights: { comm: 4, emo: 3, learn: 3, adapt: 4 } },
+          { icon: '🧘', text: 'اللعب الفردي الهادئ حيث يركز في عالمه الخاص بحرية', weights: { comm: 2, emo: 3, learn: 4, adapt: 3 } },
+          { icon: '⚖️', text: 'يوازن بمرونة بين اللعب مع الآخرين وبين قضاء وقت خاص بمفرده', weights: { comm: 4, emo: 4, learn: 4, adapt: 4 } },
+          { icon: '👨‍👩‍👧', text: 'يفضّل اللعب الثنائي مع شخص واحد مقرب أو مع أحد الوالدين', weights: { comm: 3, emo: 4, learn: 3, adapt: 3 } }
+        ]
+      },
+      {
+        id: 7,
+        domain: 'أسلوب التعلم والاكتساب',
+        character: 'curio',
+        encouragement: 'يقول كوريو: لكل عقل مفتاح خاص للتعلم! دعنا نكتشف مفتاح طفلك المفضل.',
+        text: 'عندما يتعلم طفلك مهارة أو فكرة جديدة، ما الطريقة التي تناسبه أكثر؟',
+        options: [
+          { icon: '👐', text: 'التجربة العملية ولمس الأشياء وتطبيقها بيديه مباشرة', weights: { comm: 3, emo: 3, learn: 4, adapt: 4 } },
+          { icon: '👁️', text: 'مشاهدة الصور أو الفيديو أو مراقبة شخص آخر يقوم بها أولاً', weights: { comm: 3, emo: 3, learn: 4, adapt: 3 } },
+          { icon: '🎧', text: 'الاستماع إلى شرح قصصي ممتع أو نقاش حواري معك', weights: { comm: 4, emo: 3, learn: 4, adapt: 3 } },
+          { icon: '🎶', text: 'ربط المعلومة بالأناشيد أو الحركة أو الألعاب التفاعلية', weights: { comm: 4, emo: 4, learn: 4, adapt: 4 } }
+        ]
+      },
+      {
+        id: 8,
+        domain: 'التكيف مع التغييرات اليومية',
+        character: 'lumi',
+        encouragement: 'يقول لومي: التغيير جزء من الحياة، ومعرفة كيفية تفاعل طفلك معه تساعدك على تهيئته بلطف.',
+        text: 'كيف يتفاعل طفلك عند حدوث تغيير مفاجئ في الروتين اليومي (مثل تغيير موعد نزهة أو نشاط)؟',
+        options: [
+          { icon: '🌟', text: 'يتقبّل التغيير بسهولة ويتحمس للخطة الجديدة بسرعة', weights: { comm: 3, emo: 3, learn: 3, adapt: 4 } },
+          { icon: '❓', text: 'يطرح أسئلة ليفهم السبب ثم يتأقلم مع الوضع الجديد بهدوء', weights: { comm: 4, emo: 3, learn: 4, adapt: 4 } },
+          { icon: '⏰', text: 'يحتاج إلى تمهيد بسيط وبضع دقائق ليستوعب الانتقال بين النشاطين', weights: { comm: 3, emo: 4, learn: 3, adapt: 3 } },
+          { icon: '📋', text: 'يشعر براحة أكبر عندما يلتزم بالروتين المعتاد والخطوات المتوقعة', weights: { comm: 2, emo: 3, learn: 3, adapt: 2 } }
+        ]
+      },
+      {
+        id: 9,
+        domain: 'الدافعية والتحفيز الداخلي',
+        character: 'milo',
+        encouragement: 'يقول ميلو: معرفة ما يشعل حماس طفلك تجعل التعلم رحلة ممتعة بلا ضغط!',
+        text: 'ما أكثر شيء يحفّز طفلك على إكمال نشاط أو مهمة بدأها؟',
+        options: [
+          { icon: '👏', text: 'كلمات التشجيع الدافئة والاهتمام بما أنجزه', weights: { comm: 4, emo: 4, learn: 3, adapt: 3 } },
+          { icon: '🏆', text: 'الشعور بالإنجاز ورؤية النتيجة النهائية لعمله بنفسه', weights: { comm: 2, emo: 3, learn: 4, adapt: 4 } },
+          { icon: '🎲', text: 'تحويل المهمة إلى تحدٍّ مرح أو لعبة ذات مراحل مشوقة', weights: { comm: 3, emo: 3, learn: 4, adapt: 4 } },
+          { icon: '🤝', text: 'المشاركة الجماعية وأداء النشاط جنباً إلى جنب معك أو مع أصدقائه', weights: { comm: 4, emo: 4, learn: 3, adapt: 3 } }
+        ]
+      },
+      {
+        id: 10,
+        domain: 'التعبير عن الأفكار والاحتياجات',
+        character: 'emo',
+        encouragement: 'يقول إيمو: وصلنا للسؤال الأخير! صوت طفلك وأفكاره كنز يستحق الإصغاء.',
+        text: 'كيف يعبّر طفلك عن احتياجاته أو يشاركك أفكاره الجديدة في نهاية اليوم؟',
+        options: [
+          { icon: '📖', text: 'يروي التفاصيل بحماس ويحب أن يشاركك قصصه وأفكاره باستفاضة', weights: { comm: 4, emo: 4, learn: 4, adapt: 3 } },
+          { icon: '💡', text: 'يختصر أفكاره في جمل محددة ومباشرة توصل ما يريده بدقة', weights: { comm: 4, emo: 3, learn: 3, adapt: 4 } },
+          { icon: '🤲', text: 'يستخدم الإشارات والتمثيل أو يريك ما يقصده عملياً', weights: { comm: 3, emo: 3, learn: 4, adapt: 3 } },
+          { icon: '✨', text: 'يشارك أفكاره في الأوقات الهادئة كوقت النوم أو أثناء الرسم واللعب', weights: { comm: 3, emo: 4, learn: 3, adapt: 3 } }
+        ]
+      }
+    ];
+
+    /**
+     * 3. REAL-TIME THREE.JS 3D SCENE ENGINE (With Graceful Fallback)
+     */
+    const ThreeWorld = {
+      scene: null,
+      camera: null,
+      renderer: null,
+      floatingObjects: [],
+      lumiGroup: null,
+      mouseX: 0,
+      mouseY: 0,
+      isRunning: false,
+
+      init() {
+        const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (prefersReduced || typeof THREE === 'undefined') {
+          return; // Graceful fallback to CSS ambient sky
+        }
+
+        try {
+          const canvas = document.getElementById('world-canvas');
+          if (!canvas) return;
+
+          this.scene = new THREE.Scene();
+          this.camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+          this.camera.position.z = 26;
+
+          this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+          // Soft Warm & Cool Lighting
+          const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+          this.scene.add(ambientLight);
+
+          const dirLight1 = new THREE.DirectionalLight(0x93c5fd, 0.9);
+          dirLight1.position.set(15, 20, 15);
+          this.scene.add(dirLight1);
+
+          const dirLight2 = new THREE.DirectionalLight(0xfde68a, 0.6);
+          dirLight2.position.set(-15, -10, 10);
+          this.scene.add(dirLight2);
+
+          // Procedural Educational & Magical 3D Shapes (Planets, Stars, Books, Rings, Clouds)
+          const palette = [0x14b8a6, 0x2563eb, 0x7c3aed, 0xf43f5e, 0xf59e0b, 0x38bdf8];
+          const geometries = [
+            new THREE.IcosahedronGeometry(1.1, 0),
+            new THREE.TorusGeometry(1.1, 0.36, 12, 24),
+            new THREE.OctahedronGeometry(1.15, 0),
+            new THREE.SphereGeometry(0.95, 20, 20),
+            new THREE.BoxGeometry(1.4, 1.8, 0.35) // Stylized Book
+          ];
+
+          for (let i = 0; i < 22; i++) {
+            const geom = geometries[i % geometries.length];
+            const mat = new THREE.MeshStandardMaterial({
+              color: palette[i % palette.length],
+              roughness: 0.35,
+              metalness: 0.1,
+              transparent: true,
+              opacity: 0.42
+            });
+            const mesh = new THREE.Mesh(geom, mat);
+            mesh.position.set(
+              (Math.random() - 0.5) * 46,
+              (Math.random() - 0.5) * 28,
+              (Math.random() - 0.5) * 18 - 6
+            );
+            mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+            const scale = 0.55 + Math.random() * 0.75;
+            mesh.scale.set(scale, scale, scale);
+
+            this.scene.add(mesh);
+            this.floatingObjects.push({
+              mesh,
+              baseY: mesh.position.y,
+              speedY: 0.4 + Math.random() * 0.6,
+              speedRot: 0.003 + Math.random() * 0.006,
+              phase: Math.random() * Math.PI * 2
+            });
+          }
+
+          // Subtle Star Particles
+          const starGeo = new THREE.BufferGeometry();
+          const starCount = 140;
+          const starPositions = new Float32Array(starCount * 3);
+          for (let i = 0; i < starCount * 3; i += 3) {
+            starPositions[i] = (Math.random() - 0.5) * 60;
+            starPositions[i + 1] = (Math.random() - 0.5) * 40;
+            starPositions[i + 2] = (Math.random() - 0.5) * 25 - 8;
+          }
+          starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+          const starMat = new THREE.PointsMaterial({ color: 0xf59e0b, size: 0.28, transparent: true, opacity: 0.65 });
+          const stars = new THREE.Points(starGeo, starMat);
+          this.scene.add(stars);
+
+          // Mouse Parallax Listener
+          window.addEventListener('mousemove', (e) => {
+            this.mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+            this.mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+          }, { passive: true });
+
+          window.addEventListener('resize', () => this.onResize(), { passive: true });
+
+          this.isRunning = true;
+          this.animate();
+        } catch (err) {
+          console.warn('3D fallback active:', err);
+        }
+      },
+
+      onResize() {
+        if (!this.renderer || !this.camera) return;
+        this.camera.aspect = window.innerWidth / window.innerHeight;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+      },
+
+      animate() {
+        if (!this.isRunning) return;
+        requestAnimationFrame(() => this.animate());
+
+        const t = performance.now() * 0.001;
+        for (let i = 0; i < this.floatingObjects.length; i++) {
+          const item = this.floatingObjects[i];
+          item.mesh.position.y = item.baseY + Math.sin(t * item.speedY + item.phase) * 1.1;
+          item.mesh.rotation.x += item.speedRot;
+          item.mesh.rotation.y += item.speedRot * 1.2;
+        }
+
+        // Smooth Camera Parallax
+        this.camera.position.x += (this.mouseX * 2.2 - this.camera.position.x) * 0.04;
+        this.camera.position.y += (-this.mouseY * 1.6 - this.camera.position.y) * 0.04;
+        this.camera.lookAt(0, 0, 0);
+
+        this.renderer.render(this.scene, this.camera);
+      }
+    };
+
+    /**
+     * 4. MAIN APPLICATION CONTROLLER
+     */
+    const app = {
+      state: {
+        currentScreen: 'welcome',
+        childName: '',
+        childAge: '',
+        childGender: 'unspecified',
+        obsContext: 'في المنزل والمدرسة معاً',
+        currentQuestionIndex: 0,
+        answers: new Array(QUESTIONS.length).fill(null),
+        radarChartInstance: null
+      },
+
+      init() {
+        // Render initial Lumi Avatars
+        const welcomeAvatar = document.getElementById('welcome-lumi-avatar');
+        if (welcomeAvatar) welcomeAvatar.innerHTML = CHARACTERS.lumi.svg;
+
+        const infoMini = document.getElementById('info-lumi-mini');
+        if (infoMini) infoMini.innerHTML = CHARACTERS.lumi.svg;
+
+        // Populate Age Selector Pills (Ages 3 to 14+)
+        this.renderAgePills();
+
+        // Bind Child Info Form Submit
+        const form = document.getElementById('child-info-form');
+        if (form) {
+          form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            this.handleChildFormSubmit();
+          });
+        }
+
+        // Setup 3D Card Tilt Interactions
+        this.setupTiltCards();
+
+        // Initialize Three.js World
+        ThreeWorld.init();
+      },
+
+      renderAgePills() {
+        const container = document.getElementById('age-pills-container');
+        const hiddenInput = document.getElementById('child-age');
+        if (!container || !hiddenInput) return;
+
+        const ages = [
+          { val: '٣ سنوات', label: '٣ سنوات' },
+          { val: '٤ سنوات', label: '٤ سنوات' },
+          { val: '٥ سنوات', label: '٥ سنوات' },
+          { val: '٦ سنوات', label: '٦ سنوات' },
+          { val: '٧ سنوات', label: '٧ سنوات' },
+          { val: '٨ سنوات', label: '٨ سنوات' },
+          { val: '٩ سنوات', label: '٩ سنوات' },
+          { val: '١٠ سنوات', label: '١٠ سنوات' },
+          { val: '١١ سنة', label: '١١ سنة' },
+          { val: '١٢ سنة', label: '١٢ سنة' },
+          { val: '١٣ سنة', label: '١٣ سنة' },
+          { val: '١٤+ سنة', label: '١٤+ سنة' }
+        ];
+
+        container.innerHTML = ages.map(age => `
+          <button type="button" data-age="${age.val}"
+            class="age-pill-btn py-2.5 px-2 rounded-xl border-2 border-slate-200 bg-white/90 text-xs sm:text-sm font-bold text-slate-700 hover:border-blue-400 transition">
+            ${age.label}
+          </button>
+        `).join('');
+
+        container.querySelectorAll('.age-pill-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            container.querySelectorAll('.age-pill-btn').forEach(b => {
+              b.classList.remove('border-blue-600', 'bg-blue-600', 'text-white', 'shadow-md');
+              b.classList.add('border-slate-200', 'bg-white/90', 'text-slate-700');
+            });
+            btn.classList.remove('border-slate-200', 'bg-white/90', 'text-slate-700');
+            btn.classList.add('border-blue-600', 'bg-blue-600', 'text-white', 'shadow-md');
+            hiddenInput.value = btn.getAttribute('data-age');
+          });
+        });
+      },
+
+      setupTiltCards() {
+        const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (prefersReduced) return;
+
+        document.addEventListener('mousemove', (e) => {
+          document.querySelectorAll('.tilt-card').forEach(card => {
+            const rect = card.getBoundingClientRect();
+            if (
+              e.clientX >= rect.left && e.clientX <= rect.right &&
+              e.clientY >= rect.top && e.clientY <= rect.bottom
+            ) {
+              const x = (e.clientX - rect.left) / rect.width - 0.5;
+              const y = (e.clientY - rect.top) / rect.height - 0.5;
+              card.style.transform = `perspective(1000px) rotateY(${x * 5}deg) rotateX(${-y * 5}deg)`;
+            } else {
+              card.style.transform = '';
+            }
+          });
+        }, { passive: true });
+      },
+
+      showToast(message, icon = '✨') {
+        const box = document.getElementById('toast-box');
+        const msgEl = document.getElementById('toast-message');
+        const iconEl = document.getElementById('toast-icon');
+        if (!box || !msgEl) return;
+
+        msgEl.textContent = message;
+        if (iconEl) iconEl.textContent = icon;
+        box.classList.remove('hidden');
+        box.classList.add('flex');
+
+        clearTimeout(this._toastTimer);
+        this._toastTimer = setTimeout(() => {
+          box.classList.add('hidden');
+          box.classList.remove('flex');
+        }, 3200);
+      },
+
+      switchScreen(screenId) {
+        const screens = ['welcome', 'child-info', 'quiz', 'results'];
+        screens.forEach(id => {
+          const el = document.getElementById(`screen-${id}`);
+          if (el) {
+            el.classList.remove('active');
+          }
+        });
+
+        const target = document.getElementById(`screen-${screenId}`);
+        if (target) {
+          target.classList.add('active');
+          if (typeof gsap !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            gsap.fromTo(target, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power2.out' });
+          }
+        }
+
+        // Update Header Pill
+        const pill = document.getElementById('header-progress-pill');
+        const pillLabel = document.getElementById('header-step-label');
+        if (pill && pillLabel) {
+          if (screenId === 'welcome') {
+            pill.classList.add('hidden');
+          } else {
+            pill.classList.remove('hidden');
+            pill.classList.add('inline-flex');
+            const labels = {
+              'child-info': 'بيانات الطفل',
+              'quiz': `السؤال ${this.toArabicNum(this.state.currentQuestionIndex + 1)} من ١٠`,
+              'results': 'لوحة النتائج المخصصة'
+            };
+            pillLabel.textContent = labels[screenId] || 'رحلة الاكتشاف';
+          }
+        }
+
+        this.state.currentScreen = screenId;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+
+      goHome() {
+        this.switchScreen('welcome');
+      },
+
+      showChildForm() {
+        this.switchScreen('child-info');
+      },
+
+      handleChildFormSubmit() {
+        const nameInput = document.getElementById('child-name').value.trim();
+        const ageInput = document.getElementById('child-age').value.trim();
+        const genderRadio = document.querySelector('input[name="child-gender"]:checked');
+        const contextRadio = document.querySelector('input[name="obs-context"]:checked');
+
+        if (!ageInput) {
+          this.showToast('يرجى اختيار عمر الطفل أولاً لنتمكن من تخصيص التجربة.', '🎂');
+          return;
+        }
+
+        this.state.childName = nameInput;
+        this.state.childAge = ageInput;
+        this.state.childGender = genderRadio ? genderRadio.value : 'unspecified';
+        this.state.obsContext = contextRadio ? contextRadio.value : 'في المنزل والمدرسة معاً';
+
+        this.state.currentQuestionIndex = 0;
+        this.renderQuestion();
+        this.switchScreen('quiz');
+      },
+
+      toArabicNum(num) {
+        const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+        return String(num).replace(/\d/g, d => arabicDigits[d]);
+      },
+
+      getDisplayChildName() {
+        return this.state.childName ? this.state.childName : 'طفلك';
+      },
+
+      renderQuestion() {
+        const idx = this.state.currentQuestionIndex;
+        const q = QUESTIONS[idx];
+        const charObj = CHARACTERS[q.character] || CHARACTERS.lumi;
+
+        // Update Progress Bar & Counters
+        const numAr = this.toArabicNum(idx + 1);
+        document.getElementById('q-badge-num').textContent = numAr;
+        document.getElementById('q-counter-text').textContent = `السؤال ${numAr} من ١٠`;
+        document.getElementById('q-domain-label').textContent = q.domain;
+        document.getElementById('quiz-progress-bar').style.width = `${((idx + 1) / QUESTIONS.length) * 100}%`;
+
+        const headerPill = document.getElementById('header-step-label');
+        if (headerPill) headerPill.textContent = `السؤال ${numAr} من ١٠`;
+
+        const childTag = document.getElementById('q-child-tag');
+        if (childTag) {
+          childTag.textContent = this.state.childName
+            ? `بطلنا: ${this.state.childName} (${this.state.childAge})`
+            : `العمر: ${this.state.childAge}`;
+        }
+
+        // Update Character & Speech Bubble
+        const avatarEl = document.getElementById('quiz-character-avatar');
+        avatarEl.innerHTML = charObj.svg;
+
+        const badgeEl = document.getElementById('quiz-char-badge');
+        badgeEl.className = `inline-flex items-center gap-2 px-3 py-0.5 rounded-full text-xs font-extrabold mb-1.5 ${charObj.bgPill}`;
+        badgeEl.textContent = `${charObj.name} • ${charObj.role}`;
+
+        document.getElementById('quiz-char-message').textContent = q.encouragement;
+
+        // Render Question Title (Personalized lightly if child name provided)
+        let qText = q.text;
+        if (this.state.childName) {
+          qText = qText.replace(/طفلك/g, this.state.childName);
+        }
+        document.getElementById('question-text').textContent = qText;
+
+        // Render 4 Answer Options
+        const optionsGrid = document.getElementById('options-grid');
+        const selectedOptionIdx = this.state.answers[idx];
+
+        optionsGrid.innerHTML = q.options.map((opt, oIdx) => {
+          const isSelected = selectedOptionIdx === oIdx;
+          return `
+            <button type="button" role="radio" aria-checked="${isSelected}"
+              onclick="app.selectAnswer(${oIdx})"
+              class="option-card ${isSelected ? 'selected' : ''} rounded-3xl p-5 text-right flex items-start gap-4 cursor-pointer focus:outline-none">
+              <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 ${isSelected ? 'bg-violet-600 text-white shadow-md' : 'bg-slate-100 text-slate-800'} transition-colors">
+                ${opt.icon}
+              </div>
+              <div class="flex-1">
+                <div class="text-sm sm:text-base font-bold text-slate-900 leading-relaxed">${opt.text}</div>
+              </div>
+              <div class="w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 ${isSelected ? 'border-violet-600 bg-violet-600 text-white' : 'border-slate-300 bg-white'}">
+                ${isSelected ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        // Update Prev / Next Buttons
+        const btnPrev = document.getElementById('btn-prev');
+        const btnNextLabel = document.getElementById('btn-next-label');
+        btnPrev.disabled = idx === 0;
+        btnNextLabel.textContent = idx === QUESTIONS.length - 1 ? 'اكتشف النتيجة الآن ✨' : 'التالي';
+
+        // Animate Question Card Transition
+        const qCard = document.getElementById('question-card-wrapper');
+        if (qCard && typeof gsap !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          gsap.fromTo(qCard, { opacity: 0.4, scale: 0.98 }, { opacity: 1, scale: 1, duration: 0.32, ease: 'power2.out' });
+        }
+      },
+
+      selectAnswer(optionIndex) {
+        const qIdx = this.state.currentQuestionIndex;
+        this.state.answers[qIdx] = optionIndex;
+        this.renderQuestion();
+
+        // Subtle celebratory bounce on character avatar
+        const avatar = document.getElementById('quiz-character-avatar');
+        if (avatar && typeof gsap !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          gsap.fromTo(avatar, { scale: 0.9 }, { scale: 1.08, duration: 0.25, yoyo: true, repeat: 1 });
+        }
+      },
+
+      prevQuestion() {
+        if (this.state.currentQuestionIndex > 0) {
+          this.state.currentQuestionIndex--;
+          this.renderQuestion();
+        }
+      },
+
+      nextQuestion() {
+        const idx = this.state.currentQuestionIndex;
+        if (this.state.answers[idx] === null) {
+          this.showToast('اختر إحدى الإجابات الأربع أولاً لننتقل معاً للخطوة التالية!', '💡');
+          return;
+        }
+
+        if (idx < QUESTIONS.length - 1) {
+          this.state.currentQuestionIndex++;
+          this.renderQuestion();
+        } else {
+          // Completed all 10 questions -> Automatically generate & display Results Dashboard
+          this.generateResultsDashboard();
+          this.switchScreen('results');
+          this.triggerCelebrationSparkles();
+        }
+      },
+
+      /**
+       * 5. PERSONALIZED RESULTS CALCULATION & DYNAMIC DASHBOARD GENERATION
+       */
+      generateResultsDashboard() {
+        const totals = { comm: 0, emo: 0, learn: 0, adapt: 0 };
+        const maxPossible = { comm: 0, emo: 0, learn: 0, adapt: 0 };
+
+        QUESTIONS.forEach((q, idx) => {
+          const chosenIdx = this.state.answers[idx] ?? 0;
+          const chosenWeights = q.options[chosenIdx].weights;
+
+          Object.keys(totals).forEach(dim => {
+            totals[dim] += chosenWeights[dim];
+            const maxDimInQ = Math.max(...q.options.map(o => o.weights[dim]));
+            maxPossible[dim] += maxDimInQ;
+          });
+        });
+
+        // Normalize into qualitative observation levels (60 to 96 visual scale, avoiding clinical percentages)
+        const ratios = {};
+        Object.keys(totals).forEach(dim => {
+          const rawRatio = totals[dim] / (maxPossible[dim] || 1);
+          ratios[dim] = Math.round(55 + rawRatio * 40);
+        });
+
+        const childLabel = this.state.childName ? this.state.childName : 'طفلك';
+        const todayStr = new Date().toLocaleDateString('ar-EG', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric'
+        });
+
+        // A. Populate Child Overview Card
+        document.getElementById('res-hero-title').textContent = this.state.childName
+          ? `لوحة استكشاف عالم "${this.state.childName}"`
+          : 'لوحة استكشاف عالم طفلك الفريد';
+
+        document.getElementById('res-meta-name').textContent = this.state.childName || 'بطلنا الصغير';
+        document.getElementById('res-meta-age').textContent = this.state.childAge || 'غير محدد';
+        document.getElementById('res-meta-context').textContent = this.state.obsContext;
+        document.getElementById('res-meta-date').textContent = todayStr;
+
+        // Sort dimensions to identify top observed tendencies
+        const sortedDims = Object.entries(ratios).sort((a, b) => b[1] - a[1]);
+        const topDimKey = sortedDims[0][0];
+        const secondDimKey = sortedDims[1][0];
+
+        const dimNames = {
+          comm: 'التواصل والتفاعل الاجتماعي',
+          emo: 'التعبير العاطفي وفهم المشاعر',
+          learn: 'تفضيلات التعلم والفضول المعرفي',
+          adapt: 'المثابرة والمرونة والتكيف'
+        };
+
+        document.getElementById('res-intro-text').textContent =
+          `بناءً على ملاحظاتك اليومية لـ${childLabel} (${this.state.obsContext})، يظهر أن لديه حضوراً مميزاً في جانب "${dimNames[topDimKey]}" إلى جانب تفاعل واضح في "${dimNames[secondDimKey]}". هذه المؤشرات تمنحك نظرة دافئة تساعدك على اختيار الأنشطة وأساليب الحوار الأقرب لقلبه وعقله.`;
+
+        // B. Render Four Developmental Observation Cards
+        const areaConfigs = [
+          {
+            key: 'comm',
+            title: 'التواصل والتفاعل الاجتماعي',
+            character: CHARACTERS.nora,
+            accent: '#7C3AED',
+            bgSoft: 'from-violet-50 to-purple-50',
+            borderSoft: 'border-violet-200',
+            highDesc: `يُظهر ${childLabel} ميلاً واضحاً للتعبير عن أفكاره وبناء جسور تواصل دافئة مع من حوله، سواء عبر الحديث المباشر أو المشاركة في الأنشطة المشتركة.`,
+            modDesc: `يتفاعل ${childLabel} اجتماعياً وفق إيقاعه الخاص؛ إذ يفضّل الشعور بالأمان والارتياح أولاً قبل الانفتاح الكامل مع الآخرين.`,
+            patternHigh: 'نمط تفاعلي مبادر يستمتع بالمشاركة الحوارية واللعب التعاوني.',
+            patternMod: 'نمط تفاعلي انتقائي يفضّل العلاقات المقربة والبيئات الهادئة والمألوفة.',
+            suggestions: [
+              'خصص ١٠ دقائق يومياً لحوار مفتوح دون مقاطعة حول أجمل موقف مرّ به في يومه.',
+              'شجّعه على التعبير عن رأيه في اختيارات الأسرة البسيطة لتعزيز ثقته الاجتماعية.'
+            ]
+          },
+          {
+            key: 'emo',
+            title: 'التعبير العاطفي وفهم المشاعر',
+            character: CHARACTERS.emo,
+            accent: '#E11D48',
+            bgSoft: 'from-rose-50 to-pink-50',
+            borderSoft: 'border-rose-200',
+            highDesc: `يمتلك ${childLabel} وعياً جميلاً بمشاعره وقدرة على إيصالها بصدق، سواء بالكلمات أو بالرسم والتقرب العاطفي من الأسرة.`,
+            modDesc: `يعيش ${childLabel} مشاعره بعمق وهدوء، وقد يحتاج أحياناً إلى مساحة آمنة وكلمات مساعدة لتسمية ما يشعر به.`,
+            patternHigh: 'نمط عاطفي معبّر يشارك الفرح والانزعاج بوضوح ويبحث عن المشاركة الوجدانية.',
+            patternMod: 'نمط عاطفي تأملي يعالج مشاعره داخلياً قبل مشاركتها مع المقربين.',
+            suggestions: [
+              'استخدم "عجلة المشاعر" أو القصص المصورة لتسمية المشاعر المختلفة بلطف دون حكم.',
+              'احتوِ مشاعره أولاً بعبارة مثل "أفهم أنك شعرت بالإحباط" قبل تقديم الحلول.'
+            ]
+          },
+          {
+            key: 'learn',
+            title: 'تفضيلات التعلم والفضول المعرفي',
+            character: CHARACTERS.curio,
+            accent: '#0D9488',
+            bgSoft: 'from-teal-50 to-cyan-50',
+            borderSoft: 'border-teal-200',
+            highDesc: `يتمتع ${childLabel} بفضول استكشافي نشط ورغبة في فهم كيف تعمل الأشياء من حوله، ويتعلم بشكل رائع عبر التجربة واللعب الهادف.`,
+            modDesc: `يفضّل ${childLabel} التعلم خطوة بخطوة في بيئة منظمة وواضحة تمنحه الوقت الكافي للاستيعاب والتطبيق بهدوء.`,
+            patternHigh: 'نمط تعلم استكشافي ينجذب للأسئلة والتجارب العملية والاكتشاف الحر.',
+            patternMod: 'نمط تعلم منظم يزدهر مع الأمثلة الواضحة والتدرج الهادئ في المهارات.',
+            suggestions: [
+              'اربط المفاهيم الجديدة بألعاب عملية أو قصص مصورة تثير فضوله الطبيعي.',
+              'احتفِ بأسئلته الكثيرة وأجب عنها بروح استكشافية ("هيا نبحث عن الإجابة معاً!").'
+            ]
+          },
+          {
+            key: 'adapt',
+            title: 'المثابرة والمرونة والتكيف',
+            character: CHARACTERS.milo,
+            accent: '#D97706',
+            bgSoft: 'from-amber-50 to-orange-50',
+            borderSoft: 'border-amber-200',
+            highDesc: `يُظهر ${childLabel} مرونة ملحوظة عند تغير الخطط واستعداداً لإعادة المحاولة وابتكار بدائل عندما يواجه عقبة بسيطة.`,
+            modDesc: `يجد ${childLabel} طمأنينته في الروتين الواضح والتمهيد المسبق، مما يساعده على الانتقال بسلاسة بين الأنشطة المختلفة.`,
+            patternHigh: 'نمط مرن ومثابر يتعامل مع التحديات بروح التجربة والتجدد.',
+            patternMod: 'نمط يقدّر الاستقرار والتوقعات الواضحة ويتكيف بنجاح مع التمهيد اللطيف.',
+            suggestions: [
+              'عند وجود تغيير في الروتين، أخبره مسبقاً بوقت كافٍ واشرح له ما سيحدث ببساطة.',
+              'امدح جهده ومثابرته ("أعجبني أنك حاولت بطريقة مختلفة") بدلاً من التركيز على النتيجة فقط.'
+            ]
+          }
+        ];
+
+        const fourAreasGrid = document.getElementById('four-areas-grid');
+        fourAreasGrid.innerHTML = areaConfigs.map(cfg => {
+          const scoreVal = ratios[cfg.key];
+          const isHigh = scoreVal >= 78;
+          const levelBadge = isHigh
+            ? 'مؤشر حضور واضح ونشط'
+            : (scoreVal >= 66 ? 'مؤشر متوازن ومرن' : 'مؤشر ينمو بالتدريج');
+
+          return `
+            <article class="tilt-card glass-card rounded-[2rem] p-6 border ${cfg.borderSoft} flex flex-col justify-between space-y-5">
+              <div>
+                <!-- Card Top Header -->
+                <div class="flex items-center justify-between gap-3 mb-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-14 h-14 shrink-0">${cfg.character.svg}</div>
+                    <div>
+                      <h3 class="text-lg font-black text-slate-900">${cfg.title}</h3>
+                      <span class="inline-block mt-1 px-3 py-0.5 rounded-full text-xs font-extrabold ${cfg.character.bgPill}">
+                        ${levelBadge}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Visual Progress Indicator Bar (Informal Observation Gauge) -->
+                <div class="mb-4">
+                  <div class="flex justify-between text-xs font-bold text-slate-500 mb-1.5">
+                    <span>مستوى الملاحظة اليومية</span>
+                    <span>${isHigh ? 'واضح جداً' : 'متوازن'}</span>
+                  </div>
+                  <div class="w-full h-3 rounded-full bg-slate-200/80 overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-700" style="width: ${scoreVal}%; background: ${cfg.accent};"></div>
+                  </div>
+                </div>
+
+                <!-- Descriptive Summary -->
+                <p class="text-sm sm:text-base text-slate-700 leading-relaxed font-medium mb-3">
+                  ${isHigh ? cfg.highDesc : cfg.modDesc}
+                </p>
+
+                <!-- Observed Response Pattern -->
+                <div class="p-3 rounded-2xl bg-gradient-to-l ${cfg.bgSoft} border ${cfg.borderSoft} text-xs sm:text-sm font-bold text-slate-800">
+                  <span class="text-slate-500">نمط الاستجابة الملاحظ: </span>${isHigh ? cfg.patternHigh : cfg.patternMod}
+                </div>
+              </div>
+
+              <!-- Two Practical Suggestions -->
+              <div class="pt-3 border-t border-slate-200/70">
+                <div class="text-xs font-black text-slate-900 mb-2">✨ اقتراحان عمليان للأهل:</div>
+                <ul class="space-y-2 text-xs sm:text-sm text-slate-700">
+                  ${cfg.suggestions.map(s => `
+                    <li class="flex items-start gap-2">
+                      <span class="text-teal-600 font-black mt-0.5">•</span>
+                      <span>${s}</span>
+                    </li>
+                  `).join('')}
+                </ul>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        // Render Chart.js Radar Visualization (with SVG fallback)
+        this.renderRadarChart(ratios);
+
+        // C. Populate Personalized Parent Guide
+        this.renderParentGuide(ratios, childLabel);
+
+        // D. Populate Celebration Cast Row (All 5 Characters)
+        const castRow = document.getElementById('celebration-cast-row');
+        if (castRow) {
+          castRow.innerHTML = Object.values(CHARACTERS).map((c, i) => `
+            <div class="flex flex-col items-center p-3 rounded-2xl bg-white/80 border border-slate-200/80 shadow-sm animate-float" style="animation-delay: ${i * 0.25}s">
+              <div class="w-20 h-20 sm:w-24 sm:h-24">${c.svg}</div>
+              <div class="text-sm font-black text-slate-900 mt-1">${c.name}</div>
+              <div class="text-[11px] font-bold text-slate-500">${c.role}</div>
+            </div>
+          `).join('');
+        }
+      },
+
+      renderRadarChart(ratios) {
+        const canvas = document.getElementById('results-radar-chart');
+        const fallbackDiv = document.getElementById('chart-fallback-svg');
+        if (!canvas) return;
+
+        if (typeof Chart === 'undefined') {
+          canvas.classList.add('hidden');
+          if (fallbackDiv) {
+            fallbackDiv.classList.remove('hidden');
+            fallbackDiv.innerHTML = `<div class="text-xs font-bold text-blue-700 p-4 rounded-2xl bg-blue-50">مؤشرات متوازنة عبر المحاور الأربعة 🌟</div>`;
+          }
+          return;
+        }
+
+        if (this.state.radarChartInstance) {
+          this.state.radarChartInstance.destroy();
+        }
+
+        try {
+          this.state.radarChartInstance = new Chart(canvas, {
+            type: 'radar',
+            data: {
+              labels: ['التواصل', 'المشاعر', 'التعلم والفضول', 'المرونة'],
+              datasets: [{
+                label: 'مؤشرات الملاحظة',
+                data: [ratios.comm, ratios.emo, ratios.learn, ratios.adapt],
+                backgroundColor: 'rgba(124, 58, 237, 0.2)',
+                borderColor: '#7C3AED',
+                borderWidth: 2.5,
+                pointBackgroundColor: ['#7C3AED', '#E11D48', '#0D9488', '#D97706'],
+                pointRadius: 5
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                r: {
+                  min: 30,
+                  max: 100,
+                  ticks: { display: false },
+                  pointLabels: {
+                    font: { family: 'Cairo', size: 11, weight: '700' },
+                    color: '#334155'
+                  }
+                }
+              },
+              plugins: {
+                legend: { display: false }
+              }
+            }
+          });
+        } catch (err) {
+          console.warn('Chart fallback:', err);
+        }
+      },
+
+      renderParentGuide(ratios, childLabel) {
+        const strengths = [];
+        const explore = [];
+
+        if (ratios.comm >= 75) {
+          strengths.push(`قدرة جميلة على التفاعل وبناء التواصل الإيجابي مع المحيطين به.`);
+        } else {
+          explore.push(`توفير مواقف اجتماعية صغيرة ومألوفة تشجع ${childLabel} على التعبير والمشاركة تدريجياً.`);
+        }
+
+        if (ratios.emo >= 75) {
+          strengths.push(`صدق عاطفي ووضوح في التعبير عن المشاعر والارتباط الدافئ بالأسرة.`);
+        } else {
+          explore.push(`مساعدته على تسمية مشاعره اليومية من خلال القصص والحوار الهادئ.`);
+        }
+
+        if (ratios.learn >= 75) {
+          strengths.push(`فضول معرفي نشط وحب للاستكشاف والتعلم بالملاحظة والتجربة.`);
+        } else {
+          explore.push(`تقديم المهارات الجديدة عبر خطوات قصيرة وألعاب حسية مشوقة.`);
+        }
+
+        if (ratios.adapt >= 75) {
+          strengths.push(`مرونة طيبة في التعامل مع المواقف المتغيرة والاستعداد للمحاولة من جديد.`);
+        } else {
+          explore.push(`استخدام الجداول البصرية والتمهيد المسبق قبل الانتقال من نشاط إلى آخر.`);
+        }
+
+        // Ensure always 3 items in each list
+        const extraStrengths = [
+          `وجود بيئة أسرية مهتمة تلاحظ تفاصيل نموه بحب ووعي.`,
+          `تفرّد أسلوبه الخاص في استكشاف العالم من حوله دون تقليد.`,
+          `استجابته الإيجابية للتشجيع الدافئ والمشاركة الوجدانية.`
+        ];
+        while (strengths.length < 3) {
+          strengths.push(extraStrengths[strengths.length]);
+        }
+
+        const extraExplore = [
+          `اكتشاف الهوايات الفنية أو الحركية التي تمنحه مساحة للتعبير الحر.`,
+          `تعزيز مهارات حل المشكلات البسيطة عبر أسئلة مفتوحة مثل "ماذا لو جربنا...؟".`,
+          `بناء روتين مسائي هادئ لتلخيص أجمل لحظات اليوم وتعزيز الثقة بالنفس.`
+        ];
+        while (explore.length < 3) {
+          explore.push(extraExplore[explore.length]);
+        }
+
+        document.getElementById('guide-strengths').innerHTML = strengths.slice(0, 3).map(item => `
+          <li class="flex items-start gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-teal-600 text-white flex items-center justify-center text-xs font-black shrink-0 mt-0.5">✓</span>
+            <span>${item}</span>
+          </li>
+        `).join('');
+
+        document.getElementById('guide-explore').innerHTML = explore.slice(0, 3).map(item => `
+          <li class="flex items-start gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-violet-600 text-white flex items-center justify-center text-xs font-black shrink-0 mt-0.5">✦</span>
+            <span>${item}</span>
+          </li>
+        `).join('');
+
+        // 5 Practical Home Activities
+        const activities = [
+          { icon: '🎭', title: 'مسرح القصص والمشاعر', desc: `تمثيل مواقف يومية بالدمى مع ${childLabel} لاكتشاف الحلول والتعبير عن المشاعر بمرح.` },
+          { icon: '🧩', title: 'تحدي البناء الحر', desc: 'بناء برج أو مدينة من المكعبات أو الأدوات المنزلية وتجربة تعديل التصميم عند سقوطه.' },
+          { icon: '🔍', title: 'صندوق الاكتشاف اليومي', desc: 'وضع غرض مألوف داخل صندوق وطرح ٣ أسئلة ذكية لتخمينه وتنشيط الفضول.' },
+          { icon: '🎨', title: 'لوحة "يومي بالألوان"', desc: 'اختيار لون يعبر عن شعوره اليوم ورسم موقف أسعده في نهاية المساء.' },
+          { icon: '🌱', title: 'مشروع العناية بنبتة', desc: 'زراعة بذرة صغيرة ومتابعة نموها يومياً لتعزيز الصبر والمسؤولية والملاحظة.' }
+        ];
+
+        document.getElementById('guide-activities').innerHTML = activities.map(act => `
+          <div class="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80 hover:border-blue-300 transition">
+            <div class="text-2xl mb-1.5">${act.icon}</div>
+            <h4 class="font-black text-slate-900 text-sm sm:text-base mb-1">${act.title}</h4>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${act.desc}</p>
+          </div>
+        `).join('');
+
+        // 3 Positive Communication Tips
+        const tips = [
+          { num: '١', title: 'الإصغاء على مستوى النظر', desc: 'انزل لمستوى نظر طفلك عند حديثه؛ فذلك يمنحه شعوراً عميقاً بالتقدير والأمان.' },
+          { num: '٢', title: 'وصف الجهد لا النتيجة', desc: 'استبدل "أنت ذكي" بعبارة "أعجبني تركيزك ومحاولتك المستمرة" لبناء عقلية النمو.' },
+          { num: '٣', title: 'الأسئلة المفتوحة الدافئة', desc: 'اسأل "ما أكثر شيء أضحكك اليوم؟" بدلاً من الأسئلة التي إجابتها نعم أو لا.' }
+        ];
+
+        document.getElementById('guide-tips').innerHTML = tips.map(t => `
+          <div class="p-4 rounded-2xl bg-white/90 border border-amber-200/70">
+            <div class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500 text-white font-black text-xs mb-2">${t.num}</div>
+            <h4 class="font-black text-slate-900 text-sm sm:text-base mb-1">${t.title}</h4>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${t.desc}</p>
+          </div>
+        `).join('');
+
+        document.getElementById('guide-closing').textContent =
+          `تذكّر دائماً: حضورك الدافئ وإصغاؤك المحب هما أجمل بيئة ينمو فيها ${childLabel} بثقة وفضول وسعادة.`;
+      },
+
+      exportReport() {
+        this.showToast('جاري تجهيز نسخة التقرير للطباعة أو الحفظ بصيغة PDF...', '📄');
+        setTimeout(() => {
+          window.print();
+        }, 450);
+      },
+
+      restartQuiz() {
+        this.state.answers = new Array(QUESTIONS.length).fill(null);
+        this.state.currentQuestionIndex = 0;
+        this.renderQuestion();
+        this.switchScreen('quiz');
+        this.showToast('تمت إعادة ضبط الأسئلة. رحلة استكشاف جديدة!', '🔄');
+      }
+    };
+
+    // Start Application on DOM Ready
+    window.addEventListener('DOMContentLoaded', () => {
+      app.init();
+    });
+  </script>
+</body>
+</html>

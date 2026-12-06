@@ -1,0 +1,2174 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مغامرة البيتزا - لعبة الكسور ثلاثية الأبعاد</title>
+  <style>
+    /* ==========================================================================
+       1. التصميم العام والخطوط المتوافقة مع جميع الأجهزة بدون إنترنت
+       ========================================================================== */
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #2b1810;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      color: #fff;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    canvas#gl-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    canvas#gl-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* ==========================================================================
+       2. الشريط العلوي (النجوم، تقدم المراحل، الصوت، الكاميرا)
+       ========================================================================== */
+    .top-hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: clamp(10px, 2vw, 20px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 20;
+      gap: 10px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: clamp(8px, 1.5vw, 14px);
+      pointer-events: auto;
+    }
+
+    .pill-badge {
+      background: rgba(255, 250, 240, 0.94);
+      color: #4a2511;
+      border: 3px solid #f59e0b;
+      border-radius: 999px;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      font-size: clamp(1rem, 2.2vw, 1.35rem);
+      box-shadow: 0 6px 0 #b45309, 0 10px 20px rgba(0,0,0,0.35);
+    }
+
+    .level-dots {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(45, 22, 10, 0.78);
+      backdrop-filter: blur(6px);
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 215, 130, 0.45);
+    }
+
+    .level-dot {
+      width: clamp(26px, 4vw, 36px);
+      height: clamp(26px, 4vw, 36px);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.2);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: clamp(0.85rem, 1.8vw, 1.1rem);
+      color: #fff;
+      transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .level-dot.active {
+      background: linear-gradient(180deg, #fbbf24, #f59e0b);
+      border-color: #fff;
+      color: #4a2511;
+      transform: scale(1.18);
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.9);
+    }
+
+    .level-dot.done {
+      background: linear-gradient(180deg, #34d399, #10b981);
+      border-color: #fff;
+      color: #fff;
+    }
+
+    .icon-btn {
+      width: clamp(46px, 6vw, 56px);
+      height: clamp(46px, 6vw, 56px);
+      border-radius: 50%;
+      border: 3px solid #fff;
+      background: linear-gradient(180deg, #fb923c, #ea580c);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #9a3412, 0 8px 16px rgba(0,0,0,0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #9a3412, 0 4px 8px rgba(0,0,0,0.35);
+    }
+
+    .icon-btn.muted {
+      background: linear-gradient(180deg, #94a3b8, #64748b);
+      box-shadow: 0 5px 0 #334155, 0 8px 16px rgba(0,0,0,0.35);
+    }
+
+    /* ==========================================================================
+       3. المؤشر البصري للمرحلة (أيقونات الأطفال + الكسر المستهدف في المرحلة 5)
+       ========================================================================== */
+    .visual-clue-bar {
+      position: absolute;
+      top: clamp(74px, 11vh, 96px);
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: rgba(255, 251, 235, 0.92);
+      border: 3px solid #fbbf24;
+      border-radius: 28px;
+      padding: 8px 20px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+      z-index: 18;
+      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+    }
+
+    .visual-clue-bar.hidden {
+      opacity: 0;
+      transform: translate(-50%, -20px) scale(0.9);
+    }
+
+    .clue-icons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .clue-kid-chip {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    }
+
+    .clue-equals {
+      font-size: 1.5rem;
+      font-weight: 900;
+      color: #d97706;
+    }
+
+    .clue-question-box {
+      min-width: 54px;
+      height: 44px;
+      padding: 0 12px;
+      border-radius: 14px;
+      background: #fef3c7;
+      border: 2px dashed #f59e0b;
+      color: #b45309;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.45rem;
+      font-weight: 900;
+    }
+
+    /* ==========================================================================
+       4. لوحة الاختيارات السفلية الكبيرة (الكسور أو عدد الأصدقاء)
+       ========================================================================== */
+    .choices-dock {
+      position: absolute;
+      bottom: clamp(14px, 3vh, 28px);
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: clamp(12px, 2.5vw, 24px);
+      z-index: 25;
+      width: 94%;
+      max-width: 680px;
+      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .choices-dock.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 60px) scale(0.92);
+    }
+
+    .choice-card {
+      flex: 1;
+      max-width: 195px;
+      min-height: clamp(92px, 14vh, 122px);
+      border-radius: 28px;
+      border: 4px solid #fff;
+      background: linear-gradient(180deg, #ffffff 0%, #fff7ed 100%);
+      color: #431407;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 14px;
+      box-shadow: 0 9px 0 #d97706, 0 16px 28px rgba(0, 0, 0, 0.4);
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, background 0.2s ease;
+      position: relative;
+    }
+
+    .choice-card:hover {
+      transform: translateY(-4px) scale(1.03);
+    }
+
+    .choice-card:active {
+      transform: translateY(6px) scale(0.97);
+      box-shadow: 0 3px 0 #d97706, 0 8px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    /* عرض الكسر بشكل عمودي واضح (بسط / خط / مقام) */
+    .fraction-visual {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      font-weight: 900;
+      color: #c2410c;
+    }
+
+    .fraction-visual .num {
+      font-size: clamp(1.55rem, 3.4vw, 2.1rem);
+    }
+
+    .fraction-visual .bar {
+      width: clamp(34px, 6vw, 48px);
+      height: 5px;
+      border-radius: 99px;
+      background: #ea580c;
+      margin: 4px 0;
+    }
+
+    .fraction-visual .den {
+      font-size: clamp(1.55rem, 3.4vw, 2.1rem);
+    }
+
+    /* رسم مصغر للقطاع الدائري بجانب الكسر لتعزيز الفهم البصري */
+    .mini-pie-icon {
+      width: 28px;
+      height: 28px;
+    }
+
+    /* بطاقة اختيار عدد الأصدقاء في المرحلة الخامسة */
+    .friends-choice-visual {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .friends-count-num {
+      font-size: clamp(1.9rem, 4vw, 2.5rem);
+      font-weight: 900;
+      color: #0369a1;
+      line-height: 1;
+    }
+
+    .friends-dots-row {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .friend-mini-head {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #0284c7;
+      border: 2px solid #bae6fd;
+    }
+
+    /* حالات الإجابة الصحيحة والخاطئة اللطيفة */
+    .choice-card.wrong-wobble {
+      animation: gentleWobble 0.55s ease;
+      background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+      border-color: #f59e0b;
+    }
+
+    .choice-card.correct-pop {
+      background: linear-gradient(180deg, #6ee7b7 0%, #10b981 100%);
+      border-color: #fff;
+      color: #fff;
+      box-shadow: 0 9px 0 #047857, 0 0 30px rgba(52, 211, 153, 0.95);
+      transform: scale(1.08);
+    }
+
+    .choice-card.correct-pop .fraction-visual,
+    .choice-card.correct-pop .friends-count-num {
+      color: #fff;
+    }
+
+    .choice-card.correct-pop .fraction-visual .bar {
+      background: #fff;
+    }
+
+    /* زر الانتقال للمرحلة التالية بعد الاحتفال */
+    .next-level-btn {
+      position: absolute;
+      bottom: clamp(20px, 4vh, 36px);
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 16px 38px;
+      border-radius: 999px;
+      border: 4px solid #fff;
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      color: #fff;
+      font-size: clamp(1.35rem, 3vw, 1.8rem);
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 9px 0 #15803d, 0 16px 30px rgba(0,0,0,0.45);
+      z-index: 30;
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      animation: pulseBounce 1.4s infinite ease-in-out;
+    }
+
+    .next-level-btn.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 60px) scale(0.8);
+      animation: none;
+    }
+
+    .next-level-btn:active {
+      transform: translate(-50%, 5px) scale(0.96);
+      box-shadow: 0 3px 0 #15803d;
+    }
+
+    /* ==========================================================================
+       5. شاشة البداية وشاشة الفوز النهائية (بسيطة ومرئية جداً)
+       ========================================================================== */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(45, 20, 8, 0.45) 0%, rgba(25, 10, 4, 0.82) 100%);
+      backdrop-filter: blur(5px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 20px;
+      text-align: center;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    .overlay-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .title-card {
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      border: 6px solid #f59e0b;
+      border-radius: 38px;
+      padding: clamp(24px, 4vw, 42px) clamp(28px, 6vw, 56px);
+      box-shadow: 0 14px 0 #b45309, 0 26px 50px rgba(0,0,0,0.55);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      max-width: 92vw;
+      animation: floatCard 3s ease-in-out infinite;
+    }
+
+    .game-logo-title {
+      font-size: clamp(2.1rem, 5.5vw, 3.6rem);
+      font-weight: 900;
+      color: #b45309;
+      text-shadow: 0 3px 0 #fde68a;
+      line-height: 1.15;
+    }
+
+    .fraction-badges-preview {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .preview-chip {
+      width: 56px;
+      height: 56px;
+      border-radius: 18px;
+      background: #fff;
+      border: 3px solid #fb923c;
+      color: #c2410c;
+      font-weight: 900;
+      font-size: 1.35rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 0 #fdba74;
+    }
+
+    .big-play-btn {
+      padding: 18px 52px;
+      border-radius: 999px;
+      border: 5px solid #fff;
+      background: linear-gradient(180deg, #ff7849 0%, #ea580c 100%);
+      color: #fff;
+      font-size: clamp(1.6rem, 3.8vw, 2.3rem);
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 10px 0 #9a3412, 0 18px 32px rgba(0,0,0,0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .big-play-btn:hover {
+      transform: scale(1.05);
+    }
+
+    .big-play-btn:active {
+      transform: translateY(6px) scale(0.98);
+      box-shadow: 0 4px 0 #9a3412;
+    }
+
+    .victory-stars-row {
+      display: flex;
+      gap: 10px;
+      font-size: clamp(2.2rem, 5vw, 3.2rem);
+    }
+
+    /* ==========================================================================
+       6. الحركات (Keyframes)
+       ========================================================================== */
+    @keyframes gentleWobble {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px) rotate(-2deg); }
+      40% { transform: translateX(10px) rotate(2deg); }
+      60% { transform: translateX(-7px) rotate(-1deg); }
+      80% { transform: translateX(7px) rotate(1deg); }
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes pulseBounce {
+      0%, 100% { transform: translateX(-50%) scale(1); }
+      50% { transform: translateX(-50%) scale(1.06); }
+    }
+
+    @keyframes floatCard {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- لوحة الرسم ثلاثية الأبعاد WebGL -->
+    <canvas id="gl-canvas"></canvas>
+
+    <!-- الشريط العلوي -->
+    <header class="top-hud">
+      <div class="hud-group">
+        <!-- عداد النجوم -->
+        <div class="pill-badge" aria-label="النجوم">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="#f59e0b" stroke="#b45309" stroke-width="1.8">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+          <span id="star-count">0</span>
+        </div>
+
+        <!-- مؤشر المراحل الخمس -->
+        <div class="level-dots" id="level-dots">
+          <div class="level-dot active" data-lvl="1">1</div>
+          <div class="level-dot" data-lvl="2">2</div>
+          <div class="level-dot" data-lvl="3">3</div>
+          <div class="level-dot" data-lvl="4">4</div>
+          <div class="level-dot" data-lvl="5">5</div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <!-- زر تبديل زاوية الكاميرا (منظور مائل / منظور علوي لرؤية القطاعات بوضوح) -->
+        <button class="icon-btn" id="btn-camera" title="تبديل زاوية الكاميرا" aria-label="تبديل زاوية الكاميرا">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+        </button>
+
+        <!-- زر إعادة التقطيع -->
+        <button class="icon-btn" id="btn-reslice" title="إعادة التقطيع" aria-label="إعادة التقطيع">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"/>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+        </button>
+
+        <!-- زر كتم/تشغيل الصوت -->
+        <button class="icon-btn" id="btn-sound" title="الصوت" aria-label="الصوت">
+          <svg id="icon-sound-on" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+          </svg>
+          <svg id="icon-sound-off" style="display:none" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- شريط التلميح البصري (أيقونات الأطفال = الكسر) -->
+    <div class="visual-clue-bar hidden" id="visual-clue-bar">
+      <div class="clue-icons" id="clue-icons"></div>
+      <span class="clue-equals">=</span>
+      <div class="clue-question-box" id="clue-target">؟</div>
+    </div>
+
+    <!-- بطاقات الاختيار السفلية -->
+    <div class="choices-dock hidden" id="choices-dock"></div>
+
+    <!-- زر الانتقال للمرحلة التالية -->
+    <button class="next-level-btn hidden" id="btn-next-level">
+      <span>التالي</span>
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="19" y1="12" x2="5" y2="12"/>
+        <polyline points="12 19 5 12 12 5"/>
+      </svg>
+    </button>
+
+    <!-- شاشة البداية -->
+    <section class="overlay-screen" id="start-screen">
+      <div class="title-card">
+        <div class="fraction-badges-preview">
+          <div class="preview-chip">½</div>
+          <div class="preview-chip">⅓</div>
+          <div class="preview-chip">¼</div>
+          <div class="preview-chip">⅕</div>
+        </div>
+        <h1 class="game-logo-title">🍕 مغامرة البيتزا</h1>
+        <button class="big-play-btn" id="btn-start-game">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          <span>ابدأ</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- شاشة الفوز النهائية -->
+    <section class="overlay-screen hidden" id="victory-screen">
+      <div class="title-card">
+        <div class="victory-stars-row">⭐⭐⭐⭐⭐</div>
+        <h2 class="game-logo-title">🎉 رائع! بطل الكسور</h2>
+        <button class="big-play-btn" id="btn-play-again">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"/>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+          <span>العب مجدداً</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * مغامرة البيتزا (Pizza Adventure 3D)
+     * محرك WebGL ثلاثي الأبعاد مدمج بالكامل ويعمل بدون أي مكتبات خارجية أو إنترنت
+     * ============================================================================
+     */
+
+    // ============================================================================
+    // 1. نظام الصوت التفاعلي (Web Audio API - يعمل بدون ملفات صوت خارجية)
+    // ============================================================================
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playSlice() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(160, now + 0.18);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.2);
+      }
+
+      playHop(pitchOffset = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sine";
+        const base = 340 + pitchOffset * 45;
+        osc.frequency.setValueAtTime(base, now);
+        osc.frequency.exponentialRampToValueAtTime(base * 1.45, now + 0.14);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      }
+
+      playGentleTryAgain() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [330, 294].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.15, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.22);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.23);
+        });
+      }
+
+      playSuccessFanfare() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now + i * 0.1);
+          gain.gain.setValueAtTime(0.2, now + i * 0.1);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.35);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.1);
+          osc.stop(now + i * 0.1 + 0.36);
+        });
+      }
+    }
+
+    // ============================================================================
+    // 2. مكتبة الرياضيات ثلاثية الأبعاد (Matrices & Vectors)
+    // ============================================================================
+    const Mat4 = {
+      create() {
+        return new Float32Array([
+          1, 0, 0, 0,
+          0, 1, 0, 0,
+          0, 0, 1, 0,
+          0, 0, 0, 1
+        ]);
+      },
+      perspective(out, fovy, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovy / 2);
+        const nf = 1 / (near - far);
+        out.fill(0);
+        out[0] = f / aspect;
+        out[5] = f;
+        out[10] = (far + near) * nf;
+        out[11] = -1;
+        out[14] = 2 * far * near * nf;
+        return out;
+      },
+      lookAt(out, eye, center, up) {
+        let x0, x1, x2, y0, y1, y2, z0, z1, z2, len;
+        let eyex = eye[0], eyey = eye[1], eyez = eye[2];
+        let upx = up[0], upy = up[1], upz = up[2];
+        let centerx = center[0], centery = center[1], centerz = center[2];
+
+        z0 = eyex - centerx;
+        z1 = eyey - centery;
+        z2 = eyez - centerz;
+        len = 1 / Math.hypot(z0, z1, z2);
+        z0 *= len; z1 *= len; z2 *= len;
+
+        x0 = upy * z2 - upz * z1;
+        x1 = upz * z0 - upx * z2;
+        x2 = upx * z1 - upy * z0;
+        len = Math.hypot(x0, x1, x2);
+        if (!len) { x0 = 0; x1 = 0; x2 = 0; }
+        else { len = 1 / len; x0 *= len; x1 *= len; x2 *= len; }
+
+        y0 = z1 * x2 - z2 * x1;
+        y1 = z2 * x0 - z0 * x2;
+        y2 = z0 * x1 - z1 * x0;
+
+        out[0] = x0; out[1] = y0; out[2] = z0; out[3] = 0;
+        out[4] = x1; out[5] = y1; out[6] = z1; out[7] = 0;
+        out[8] = x2; out[9] = y2; out[10] = z2; out[11] = 0;
+        out[12] = -(x0 * eyex + x1 * eyey + x2 * eyez);
+        out[13] = -(y0 * eyex + y1 * eyey + y2 * eyez);
+        out[14] = -(z0 * eyex + z1 * eyey + z2 * eyez);
+        out[15] = 1;
+        return out;
+      },
+      fromTRS(out, pos, rot, scale) {
+        // rot = [rx, ry, rz] Euler YXZ
+        const cx = Math.cos(rot[0]), sx = Math.sin(rot[0]);
+        const cy = Math.cos(rot[1]), sy = Math.sin(rot[1]);
+        const cz = Math.cos(rot[2]), sz = Math.sin(rot[2]);
+
+        const m00 = cy * cz + sy * sx * sz;
+        const m01 = cx * sz;
+        const m02 = -sy * cz + cy * sx * sz;
+
+        const m10 = -cy * sz + sy * sx * cz;
+        const m11 = cx * cz;
+        const m12 = sy * sz + cy * sx * cz;
+
+        const m20 = sy * cx;
+        const m21 = -sx;
+        const m22 = cy * cx;
+
+        out[0] = m00 * scale[0];
+        out[1] = m01 * scale[0];
+        out[2] = m02 * scale[0];
+        out[3] = 0;
+
+        out[4] = m10 * scale[1];
+        out[5] = m11 * scale[1];
+        out[6] = m12 * scale[1];
+        out[7] = 0;
+
+        out[8] = m20 * scale[2];
+        out[9] = m21 * scale[2];
+        out[10] = m22 * scale[2];
+        out[11] = 0;
+
+        out[12] = pos[0];
+        out[13] = pos[1];
+        out[14] = pos[2];
+        out[15] = 1;
+        return out;
+      },
+      multiply(out, a, b) {
+        const a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
+        const a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
+        const a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
+        const a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
+
+        let b0 = b[0], b1 = b[1], b2 = b[2], b3 = b[3];
+        out[0] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
+        out[1] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
+        out[2] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
+        out[3] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
+
+        b0 = b[4]; b1 = b[5]; b2 = b[6]; b3 = b[7];
+        out[4] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
+        out[5] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
+        out[6] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
+        out[7] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
+
+        b0 = b[8]; b1 = b[9]; b2 = b[10]; b3 = b[11];
+        out[8] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
+        out[9] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
+        out[10] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
+        out[11] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
+
+        b0 = b[12]; b1 = b[13]; b2 = b[14]; b3 = b[15];
+        out[12] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
+        out[13] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
+        out[14] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
+        out[15] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
+        return out;
+      }
+    };
+
+    // ============================================================================
+    // 3. مولدات المجسمات ثلاثية الأبعاد (Box, Sphere, Cylinder, Wedge, Star)
+    // ============================================================================
+    const GeometryBuilder = {
+      createBox() {
+        const p = [], n = [];
+        const faces = [
+          // +Z
+          { dir: [0, 0, 1], verts: [[-0.5,-0.5,0.5],[0.5,-0.5,0.5],[0.5,0.5,0.5],[-0.5,0.5,0.5]] },
+          // -Z
+          { dir: [0, 0, -1], verts: [[0.5,-0.5,-0.5],[-0.5,-0.5,-0.5],[-0.5,0.5,-0.5],[0.5,0.5,-0.5]] },
+          // +Y
+          { dir: [0, 1, 0], verts: [[-0.5,0.5,0.5],[0.5,0.5,0.5],[0.5,0.5,-0.5],[-0.5,0.5,-0.5]] },
+          // -Y
+          { dir: [0, -1, 0], verts: [[-0.5,-0.5,-0.5],[0.5,-0.5,-0.5],[0.5,-0.5,0.5],[-0.5,-0.5,0.5]] },
+          // +X
+          { dir: [1, 0, 0], verts: [[0.5,-0.5,0.5],[0.5,-0.5,-0.5],[0.5,0.5,-0.5],[0.5,0.5,0.5]] },
+          // -X
+          { dir: [-1, 0, 0], verts: [[-0.5,-0.5,-0.5],[-0.5,-0.5,0.5],[-0.5,0.5,0.5],[-0.5,0.5,-0.5]] }
+        ];
+        for (const f of faces) {
+          const idx = [0, 1, 2, 0, 2, 3];
+          for (const i of idx) {
+            p.push(...f.verts[i]);
+            n.push(...f.dir);
+          }
+        }
+        return { positions: new Float32Array(p), normals: new Float32Array(n) };
+      },
+
+      createSphere(latBands = 18, lonBands = 24) {
+        const p = [], n = [];
+        for (let lat = 0; lat < latBands; lat++) {
+          const t1 = (lat / latBands) * Math.PI;
+          const t2 = ((lat + 1) / latBands) * Math.PI;
+          for (let lon = 0; lon < lonBands; lon++) {
+            const p1 = (lon / lonBands) * Math.PI * 2;
+            const p2 = ((lon + 1) / lonBands) * Math.PI * 2;
+
+            const v1 = [Math.sin(t1)*Math.cos(p1), Math.cos(t1), Math.sin(t1)*Math.sin(p1)];
+            const v2 = [Math.sin(t2)*Math.cos(p1), Math.cos(t2), Math.sin(t2)*Math.sin(p1)];
+            const v3 = [Math.sin(t2)*Math.cos(p2), Math.cos(t2), Math.sin(t2)*Math.sin(p2)];
+            const v4 = [Math.sin(t1)*Math.cos(p2), Math.cos(t1), Math.sin(t1)*Math.sin(p2)];
+
+            const tris = [v1, v2, v3, v1, v3, v4];
+            for (const v of tris) {
+              p.push(v[0]*0.5, v[1]*0.5, v[2]*0.5);
+              n.push(v[0], v[1], v[2]);
+            }
+          }
+        }
+        return { positions: new Float32Array(p), normals: new Float32Array(n) };
+      },
+
+      createCylinder(seg = 28) {
+        const p = [], n = [];
+        for (let i = 0; i < seg; i++) {
+          const a1 = (i / seg) * Math.PI * 2;
+          const a2 = ((i + 1) / seg) * Math.PI * 2;
+          const x1 = Math.cos(a1) * 0.5, z1 = Math.sin(a1) * 0.5;
+          const x2 = Math.cos(a2) * 0.5, z2 = Math.sin(a2) * 0.5;
+          const nx1 = Math.cos(a1), nz1 = Math.sin(a1);
+          const nx2 = Math.cos(a2), nz2 = Math.sin(a2);
+
+          // الغطاء العلوي
+          p.push(0, 0.5, 0, x2, 0.5, z2, x1, 0.5, z1);
+          n.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+
+          // الغطاء السفلي
+          p.push(0, -0.5, 0, x1, -0.5, z1, x2, -0.5, z2);
+          n.push(0, -1, 0, 0, -1, 0, 0, -1, 0);
+
+          // الجدار الجانبي
+          p.push(x1, 0.5, z1, x2, 0.5, z2, x2, -0.5, z2);
+          n.push(nx1, 0, nz1, nx2, 0, nz2, nx2, 0, nz2);
+
+          p.push(x1, 0.5, z1, x2, -0.5, z2, x1, -0.5, z1);
+          n.push(nx1, 0, nz1, nx2, 0, nz2, nx1, 0, nz1);
+        }
+        return { positions: new Float32Array(p), normals: new Float32Array(n) };
+      },
+
+      /**
+       * إنشاء قطاع بيتزا ثلاثي الأبعاد (Wedge) بزاوية محددة ودقيقة
+       * يمتد من الزاوية -halfAngle إلى +halfAngle حول المحور +X
+       */
+      createPieWedge(angleRad, innerR = 0.0, outerR = 1.0, height = 1.0, steps = 16) {
+        const p = [], n = [];
+        const halfY = height * 0.5;
+        const startA = -angleRad * 0.5;
+        const stepA = angleRad / steps;
+
+        for (let i = 0; i < steps; i++) {
+          const a1 = startA + i * stepA;
+          const a2 = startA + (i + 1) * stepA;
+          const c1 = Math.cos(a1), s1 = Math.sin(a1);
+          const c2 = Math.cos(a2), s2 = Math.sin(a2);
+
+          const ix1 = innerR * c1, iz1 = innerR * s1;
+          const ix2 = innerR * c2, iz2 = innerR * s2;
+          const ox1 = outerR * c1, oz1 = outerR * s1;
+          const ox2 = outerR * c2, oz2 = outerR * s2;
+
+          // الوجه العلوي
+          p.push(ix1, halfY, iz1, ox2, halfY, oz2, ox1, halfY, oz1);
+          n.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+          if (innerR > 0.001) {
+            p.push(ix1, halfY, iz1, ix2, halfY, iz2, ox2, halfY, oz2);
+            n.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+          }
+
+          // الوجه السفلي
+          p.push(ix1, -halfY, iz1, ox1, -halfY, oz1, ox2, -halfY, oz2);
+          n.push(0, -1, 0, 0, -1, 0, 0, -1, 0);
+          if (innerR > 0.001) {
+            p.push(ix1, -halfY, iz1, ox2, -halfY, oz2, ix2, -halfY, iz2);
+            n.push(0, -1, 0, 0, -1, 0, 0, -1, 0);
+          }
+
+          // القوس الخارجي
+          p.push(ox1, halfY, oz1, ox2, halfY, oz2, ox2, -halfY, oz2);
+          n.push(c1, 0, s1, c2, 0, s2, c2, 0, s2);
+          p.push(ox1, halfY, oz1, ox2, -halfY, oz2, ox1, -halfY, oz1);
+          n.push(c1, 0, s1, c2, 0, s2, c1, 0, s1);
+
+          // القوس الداخلي (للحافة الذهبية للبيتزا)
+          if (innerR > 0.001) {
+            p.push(ix1, halfY, iz1, ix2, -halfY, iz2, ix2, halfY, iz2);
+            n.push(-c1, 0, -s1, -c2, 0, -s2, -c2, 0, -s2);
+            p.push(ix1, halfY, iz1, ix1, -halfY, iz1, ix2, -halfY, iz2);
+            n.push(-c1, 0, -s1, -c1, 0, -s1, -c2, 0, -s2);
+          }
+        }
+
+        // الجدار الجانبي الأيمن (عند الزاوية +halfAngle)
+        const cEnd = Math.cos(angleRad * 0.5), sEnd = Math.sin(angleRad * 0.5);
+        const nRight = [-sEnd, 0, cEnd];
+        p.push(innerR*cEnd, halfY, innerR*sEnd, outerR*cEnd, -halfY, outerR*sEnd, outerR*cEnd, halfY, outerR*sEnd);
+        n.push(...nRight, ...nRight, ...nRight);
+        p.push(innerR*cEnd, halfY, innerR*sEnd, innerR*cEnd, -halfY, innerR*sEnd, outerR*cEnd, -halfY, outerR*sEnd);
+        n.push(...nRight, ...nRight, ...nRight);
+
+        // الجدار الجانبي الأيسر (عند الزاوية -halfAngle)
+        const cStart = Math.cos(-angleRad * 0.5), sStart = Math.sin(-angleRad * 0.5);
+        const nLeft = [sStart, 0, -cStart];
+        p.push(innerR*cStart, halfY, innerR*sStart, outerR*cStart, halfY, outerR*sStart, outerR*cStart, -halfY, outerR*sStart);
+        n.push(...nLeft, ...nLeft, ...nLeft);
+        p.push(innerR*cStart, halfY, innerR*sStart, outerR*cStart, -halfY, outerR*sStart, innerR*cStart, -halfY, innerR*sStart);
+        n.push(...nLeft, ...nLeft, ...nLeft);
+
+        return { positions: new Float32Array(p), normals: new Float32Array(n) };
+      },
+
+      createStar() {
+        const p = [], n = [];
+        const pts = 5;
+        const outer = 0.5, inner = 0.22, depth = 0.14;
+        const ring = [];
+        for (let i = 0; i < pts * 2; i++) {
+          const r = i % 2 === 0 ? outer : inner;
+          const a = (i / (pts * 2)) * Math.PI * 2 - Math.PI / 2;
+          ring.push([Math.cos(a) * r, -Math.sin(a) * r]);
+        }
+        for (let i = 0; i < ring.length; i++) {
+          const v1 = ring[i];
+          const v2 = ring[(i + 1) % ring.length];
+          // أمام
+          p.push(0, 0, depth, v1[0], v1[1], 0, v2[0], v2[1], 0);
+          n.push(0, 0.2, 1, 0, 0.2, 1, 0, 0.2, 1);
+          // خلف
+          p.push(0, 0, -depth, v2[0], v2[1], 0, v1[0], v1[1], 0);
+          n.push(0, 0.2, -1, 0, 0.2, -1, 0, 0.2, -1);
+        }
+        return { positions: new Float32Array(p), normals: new Float32Array(n) };
+      }
+    };
+
+    // ============================================================================
+    // 4. محرك العرض ثلاثي الأبعاد WebGL (الإضاءة الدافئة، التوهج، وتعدد المجسمات)
+    // ============================================================================
+    class Mini3DEngine {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.gl = canvas.getContext("webgl", { antialias: true, alpha: false });
+        this.meshes = {};
+        this.initShaders();
+        this.initBaseMeshes();
+      }
+
+      initShaders() {
+        const gl = this.gl;
+        const vsSource = `
+          attribute vec3 aPosition;
+          attribute vec3 aNormal;
+          uniform mat4 uModel;
+          uniform mat4 uViewProj;
+          varying vec3 vNormal;
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 worldPos = uModel * vec4(aPosition, 1.0);
+            vWorldPos = worldPos.xyz;
+            vNormal = mat3(uModel) * aNormal;
+            gl_Position = uViewProj * worldPos;
+          }
+        `;
+
+        const fsSource = `
+          precision mediump float;
+          varying vec3 vNormal;
+          varying vec3 vWorldPos;
+          uniform vec3 uColor;
+          uniform vec3 uEmissive;
+          uniform vec3 uLightDir;
+          uniform vec3 uCameraPos;
+          uniform float uShininess;
+
+          void main() {
+            vec3 N = normalize(vNormal);
+            vec3 L = normalize(uLightDir);
+            vec3 V = normalize(uCameraPos - vWorldPos);
+            vec3 H = normalize(L + V);
+
+            // إضاءة محيطية دافئة (Hemisphere light)
+            float hemi = N.y * 0.5 + 0.5;
+            vec3 ambient = mix(vec3(0.42, 0.30, 0.24), vec3(0.75, 0.72, 0.68), hemi) * 0.65;
+
+            // إضاءة اتجاهية ناعمة
+            float diff = max(dot(N, L), 0.0);
+            vec3 diffuse = vec3(1.0, 0.96, 0.88) * diff * 0.78;
+
+            // لمعة سطحية (Specular) لإعطاء مظهر البلاستيك الناعم والجبن الذائب
+            float spec = pow(max(dot(N, H), 0.0), uShininess) * 0.28;
+
+            // ظل ناعم تحت الأجسام على الطاولة والأرضية
+            float contactShadow = 1.0;
+            if (vWorldPos.y < 1.15 && vWorldPos.y > 0.98) {
+              float distCenter = length(vWorldPos.xz);
+              if (distCenter < 3.4) {
+                contactShadow = 0.88 + 0.12 * smoothstep(0.0, 3.2, distCenter);
+              }
+            }
+
+            vec3 finalColor = (ambient + diffuse) * uColor * contactShadow + vec3(spec) + uEmissive;
+            gl_FragColor = vec4(finalColor, 1.0);
+          }
+        `;
+
+        const compile = (type, src) => {
+          const s = gl.createShader(type);
+          gl.shaderSource(s, src);
+          gl.compileShader(s);
+          return s;
+        };
+
+        const prog = gl.createProgram();
+        gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
+        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
+        this.program = prog;
+
+        this.loc = {
+          aPosition: gl.getAttribLocation(prog, "aPosition"),
+          aNormal: gl.getAttribLocation(prog, "aNormal"),
+          uModel: gl.getUniformLocation(prog, "uModel"),
+          uViewProj: gl.getUniformLocation(prog, "uViewProj"),
+          uColor: gl.getUniformLocation(prog, "uColor"),
+          uEmissive: gl.getUniformLocation(prog, "uEmissive"),
+          uLightDir: gl.getUniformLocation(prog, "uLightDir"),
+          uCameraPos: gl.getUniformLocation(prog, "uCameraPos"),
+          uShininess: gl.getUniformLocation(prog, "uShininess")
+        };
+
+        gl.enable(gl.DEPTH_TEST);
+        gl.enable(gl.CULL_FACE);
+        gl.cullFace(gl.BACK);
+      }
+
+      uploadMesh(name, geom) {
+        const gl = this.gl;
+        if (this.meshes[name]) {
+          gl.deleteBuffer(this.meshes[name].posBuf);
+          gl.deleteBuffer(this.meshes[name].normBuf);
+        }
+        const posBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, geom.positions, gl.STATIC_DRAW);
+
+        const normBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, geom.normals, gl.STATIC_DRAW);
+
+        this.meshes[name] = {
+          posBuf,
+          normBuf,
+          count: geom.positions.length / 3
+        };
+      }
+
+      initBaseMeshes() {
+        this.uploadMesh("box", GeometryBuilder.createBox());
+        this.uploadMesh("sphere", GeometryBuilder.createSphere(18, 24));
+        this.uploadMesh("cylinder", GeometryBuilder.createCylinder(28));
+        this.uploadMesh("star", GeometryBuilder.createStar());
+      }
+
+      buildPizzaWedgeMeshes(slicesCount) {
+        const angle = (Math.PI * 2) / slicesCount;
+        // طبقة العجينة السفلية
+        this.uploadMesh("wedgeBase", GeometryBuilder.createPieWedge(angle, 0.0, 2.35, 0.14, 18));
+        // طبقة الجبن الذائب والصلصة
+        this.uploadMesh("wedgeCheese", GeometryBuilder.createPieWedge(angle, 0.0, 2.12, 0.08, 18));
+        // الحافة الذهبية المرتفعة للبيتزا
+        this.uploadMesh("wedgeCrust", GeometryBuilder.createPieWedge(angle, 2.02, 2.38, 0.24, 18));
+      }
+
+      resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.floor(this.canvas.clientWidth * dpr);
+        const h = Math.floor(this.canvas.clientHeight * dpr);
+        if (this.canvas.width !== w || this.canvas.height !== h) {
+          this.canvas.width = w;
+          this.canvas.height = h;
+        }
+        this.gl.viewport(0, 0, w, h);
+        return w / Math.max(h, 1);
+      }
+
+      beginFrame(viewProj, cameraPos) {
+        const gl = this.gl;
+        gl.clearColor(0.99, 0.88, 0.72, 1.0); // خلفية دافئة لمطعم البيتزا
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.uniformMatrix4fv(this.loc.uViewProj, false, viewProj);
+        gl.uniform3f(this.loc.uLightDir, 0.45, 0.85, 0.55);
+        gl.uniform3fv(this.loc.uCameraPos, cameraPos);
+      }
+
+      draw(meshName, modelMat, color, emissive = [0, 0, 0], shininess = 24.0) {
+        const gl = this.gl;
+        const m = this.meshes[meshName];
+        if (!m) return;
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, m.posBuf);
+        gl.vertexAttribPointer(this.loc.aPosition, 3, gl.FLOAT, false, 0, 0);
+        gl.enableVertexAttribArray(this.loc.aPosition);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, m.normBuf);
+        gl.vertexAttribPointer(this.loc.aNormal, 3, gl.FLOAT, false, 0, 0);
+        gl.enableVertexAttribArray(this.loc.aNormal);
+
+        gl.uniformMatrix4fv(this.loc.uModel, false, modelMat);
+        gl.uniform3fv(this.loc.uColor, color);
+        gl.uniform3fv(this.loc.uEmissive, emissive);
+        gl.uniform1f(this.loc.uShininess, shininess);
+
+        gl.drawArrays(gl.TRIANGLES, 0, m.count);
+      }
+    }
+
+    // ============================================================================
+    // 5. بيانات المراحل الخمس وتكوين الشخصيات اللطيفة
+    // ============================================================================
+    const KID_STYLES = [
+      { shirt: [0.95, 0.32, 0.35], hair: [0.22, 0.12, 0.07], skin: [0.98, 0.80, 0.66], chipHex: "#f43f5e", hat: false },
+      { shirt: [0.18, 0.62, 0.96], hair: [0.85, 0.55, 0.15], skin: [0.96, 0.78, 0.64], chipHex: "#0ea5e9", hat: true },
+      { shirt: [0.20, 0.78, 0.48], hair: [0.14, 0.14, 0.18], skin: [0.82, 0.58, 0.42], chipHex: "#10b981", hat: false },
+      { shirt: [0.68, 0.36, 0.95], hair: [0.55, 0.22, 0.10], skin: [0.98, 0.82, 0.68], chipHex: "#a855f7", hat: true },
+      { shirt: [0.98, 0.55, 0.12], hair: [0.18, 0.12, 0.08], skin: [0.74, 0.50, 0.36], chipHex: "#f97316", hat: false },
+      { shirt: [0.96, 0.28, 0.68], hair: [0.40, 0.20, 0.10], skin: [0.97, 0.79, 0.65], chipHex: "#ec4899", hat: true }
+    ];
+
+    const LEVELS = [
+      {
+        id: 1,
+        mode: "fraction", // الطفل يختار الكسر
+        slices: 2,
+        kidsCount: 2,
+        correctFraction: { num: 1, den: 2 },
+        choices: [
+          { num: 1, den: 2 },
+          { num: 1, den: 4 },
+          { num: 1, den: 3 }
+        ]
+      },
+      {
+        id: 2,
+        mode: "fraction",
+        slices: 4,
+        kidsCount: 4,
+        correctFraction: { num: 1, den: 4 },
+        choices: [
+          { num: 1, den: 2 },
+          { num: 1, den: 4 },
+          { num: 1, den: 3 }
+        ]
+      },
+      {
+        id: 3,
+        mode: "fraction",
+        slices: 3,
+        kidsCount: 3,
+        correctFraction: { num: 1, den: 3 },
+        choices: [
+          { num: 1, den: 4 },
+          { num: 1, den: 3 },
+          { num: 1, den: 5 }
+        ]
+      },
+      {
+        id: 4,
+        mode: "fraction",
+        slices: 5,
+        kidsCount: 5,
+        correctFraction: { num: 1, den: 5 },
+        choices: [
+          { num: 1, den: 4 },
+          { num: 1, den: 5 },
+          { num: 1, den: 6 }
+        ]
+      },
+      {
+        id: 5,
+        mode: "friends_count", // تحدٍّ عكسي: البيتزا مقسومة (٦ أجزاء) وعلى الطفل اختيار عدد الأصدقاء
+        slices: 6,
+        kidsCount: 6,
+        correctFraction: { num: 1, den: 6 },
+        friendChoices: [4, 5, 6]
+      }
+    ];
+
+    // ============================================================================
+    // 6. منطق اللعبة الرئيسي والحركة ثلاثية الأبعاد
+    // ============================================================================
+    class PizzaAdventureGame {
+      constructor() {
+        this.canvas = document.getElementById("gl-canvas");
+        this.engine = new Mini3DEngine(this.canvas);
+        this.sound = new SoundFX();
+
+        this.currentLevelIdx = 0;
+        this.stars = 0;
+        this.gameStarted = false;
+        this.state = "INTRO"; // INTRO | SLICING | WAITING_ANSWER | ENTERING_SECTORS | CELEBRATING
+        this.stateTimer = 0;
+
+        // إعدادات الكاميرا التفاعلية
+        this.cameraMode = 0; // 0 = منظور مائل دافئ، 1 = منظور علوي واضح لرؤية القطاعات
+        this.camYaw = 0;
+        this.camPitch = 0.62;
+        this.camDist = 10.6;
+        this.targetCamPitch = 0.62;
+        this.targetCamDist = 10.6;
+
+        // بيانات الشيف والبيتزا والأطفال
+        this.chef = {
+          knifeProgress: 0,
+          currentCutIdx: 0,
+          happyJump: 0,
+          encourageShake: 0,
+          blinkTimer: 2.5
+        };
+
+        this.pizza = {
+          slices: 2,
+          visibleCuts: 0,
+          spread: 0, // تباعد القطاعات عند الإجابة الصحيحة
+          targetSpread: 0,
+          glow: 0
+        };
+
+        this.kids = [];
+        this.particles = [];
+
+        this.bindUI();
+        this.bindCameraControls();
+        this.setupLevel(0, false);
+
+        this.lastTime = performance.now();
+        requestAnimationFrame((t) => this.loop(t));
+      }
+
+      bindUI() {
+        document.getElementById("btn-start-game").addEventListener("click", () => {
+          this.sound.init();
+          this.sound.playSuccessFanfare();
+          document.getElementById("start-screen").classList.add("hidden");
+          this.gameStarted = true;
+          this.setupLevel(0, true);
+        });
+
+        document.getElementById("btn-play-again").addEventListener("click", () => {
+          this.sound.playSuccessFanfare();
+          document.getElementById("victory-screen").classList.add("hidden");
+          this.stars = 0;
+          this.updateHUD();
+          this.setupLevel(0, true);
+        });
+
+        document.getElementById("btn-next-level").addEventListener("click", () => {
+          this.sound.playHop(2);
+          if (this.currentLevelIdx + 1 < LEVELS.length) {
+            this.setupLevel(this.currentLevelIdx + 1, true);
+          } else {
+            this.showVictory();
+          }
+        });
+
+        document.getElementById("btn-sound").addEventListener("click", (e) => {
+          const muted = this.sound.toggleMute();
+          const btn = e.currentTarget;
+          btn.classList.toggle("muted", muted);
+          document.getElementById("icon-sound-on").style.display = muted ? "none" : "block";
+          document.getElementById("icon-sound-off").style.display = muted ? "block" : "none";
+        });
+
+        document.getElementById("btn-camera").addEventListener("click", () => {
+          this.sound.playHop(1);
+          this.cameraMode = (this.cameraMode + 1) % 2;
+          if (this.cameraMode === 0) {
+            this.targetCamPitch = 0.62;
+            this.targetCamDist = 10.6;
+          } else {
+            this.targetCamPitch = 1.18;
+            this.targetCamDist = 9.8;
+          }
+        });
+
+        document.getElementById("btn-reslice").addEventListener("click", () => {
+          if (!this.gameStarted) return;
+          if (this.state === "WAITING_ANSWER" || this.state === "SLICING") {
+            this.startSlicingAnimation();
+          }
+        });
+      }
+
+      bindCameraControls() {
+        let dragging = false;
+        let lastX = 0;
+
+        const onDown = (x) => {
+          dragging = true;
+          lastX = x;
+        };
+        const onMove = (x) => {
+          if (!dragging) return;
+          const dx = x - lastX;
+          lastX = x;
+          this.camYaw -= dx * 0.008;
+          this.camYaw = Math.max(-0.85, Math.min(0.85, this.camYaw));
+        };
+        const onUp = () => { dragging = false; };
+
+        this.canvas.addEventListener("mousedown", (e) => onDown(e.clientX));
+        window.addEventListener("mousemove", (e) => onMove(e.clientX));
+        window.addEventListener("mouseup", onUp);
+
+        this.canvas.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 1) onDown(e.touches[0].clientX);
+        }, { passive: true });
+        window.addEventListener("touchmove", (e) => {
+          if (e.touches.length === 1) onMove(e.touches[0].clientX);
+        }, { passive: true });
+        window.addEventListener("touchend", onUp);
+      }
+
+      /**
+       * تجهيز المرحلة وبناء البيتزا والأطفال بدقة هندسية
+       */
+      setupLevel(idx, playAnimation = true) {
+        this.currentLevelIdx = idx;
+        const lvl = LEVELS[idx];
+
+        // إعادة تدوير زاوية الكاميرا بلطف
+        this.camYaw = 0;
+
+        // بناء مجسمات قطاعات البيتزا وفق عدد الأجزاء
+        this.engine.buildPizzaWedgeMeshes(lvl.slices);
+        this.pizza.slices = lvl.slices;
+        this.pizza.spread = 0;
+        this.pizza.targetSpread = 0;
+        this.pizza.glow = 0;
+
+        // إنشاء شخصيات الأطفال حول الطاولة
+        this.kids = [];
+        const sectorAngle = (Math.PI * 2) / lvl.slices;
+
+        // في المرحلة 5 (تحدي عدد الأصدقاء)، نعرض 6 أطفال ينتظرون حول الطاولة، ويدخل العدد الصحيح منهم للبيتزا
+        const waitingKidsCount = lvl.mode === "friends_count" ? 6 : lvl.kidsCount;
+
+        for (let i = 0; i < waitingKidsCount; i++) {
+          const style = KID_STYLES[i % KID_STYLES.length];
+          // الزاوية الهندسية لمركز القطاع i
+          const sectorCenterAngle = (i + 0.5) * sectorAngle;
+
+          // موقع الانتظار الخارجي حول الطاولة
+          const waitAngle = Math.PI * 0.15 + (i / Math.max(waitingKidsCount - 1, 1)) * Math.PI * 0.7;
+          const waitRadius = 4.65;
+          const startX = Math.cos(waitAngle) * waitRadius;
+          const startZ = Math.sin(waitAngle) * waitRadius;
+
+          // الموقع الهدف الدقيق داخل قطاع البيتزا المخصص له (بحيث يقف/يجلس تماماً داخل شريحته)
+          const targetRadius = lvl.slices <= 3 ? 1.28 : 1.48;
+          const targetX = Math.cos(sectorCenterAngle) * targetRadius;
+          const targetZ = Math.sin(sectorCenterAngle) * targetRadius;
+
+          this.kids.push({
+            index: i,
+            style,
+            x: startX,
+            y: 0,
+            z: startZ,
+            startX,
+            startZ,
+            targetX,
+            targetZ,
+            rotY: Math.atan2(0 - startX, 0 - startZ),
+            sectorCenterAngle,
+            entering: false,
+            enterDelay: i * 0.22,
+            enterProgress: 0,
+            inSector: false,
+            hasPlate: false,
+            bobPhase: i * 1.1,
+            blinkTimer: 1.5 + i * 0.7
+          });
+        }
+
+        this.particles = [];
+        document.getElementById("btn-next-level").classList.add("hidden");
+        this.updateHUD();
+
+        if (!playAnimation) {
+          this.pizza.visibleCuts = lvl.slices;
+          this.state = "PREVIEW";
+          return;
+        }
+
+        if (lvl.mode === "friends_count") {
+          // في المرحلة الخامسة، تظهر البيتزا مقسومة مسبقاً بوضوح
+          this.pizza.visibleCuts = lvl.slices;
+          this.pizza.targetSpread = 0.08;
+          this.state = "WAITING_ANSWER";
+          this.renderChoicesUI();
+        } else {
+          this.startSlicingAnimation();
+        }
+      }
+
+      startSlicingAnimation() {
+        const lvl = LEVELS[this.currentLevelIdx];
+        this.state = "SLICING";
+        this.stateTimer = 0;
+        this.pizza.visibleCuts = 0;
+        this.pizza.targetSpread = 0;
+        this.chef.currentCutIdx = 0;
+        this.chef.knifeProgress = 0;
+        document.getElementById("choices-dock").classList.add("hidden");
+        document.getElementById("visual-clue-bar").classList.add("hidden");
+      }
+
+      /**
+       * بناء واجهة التلميح البصري وبطاقات الاختيارات الكبيرة للأطفال
+       */
+      renderChoicesUI() {
+        const lvl = LEVELS[this.currentLevelIdx];
+        const clueBar = document.getElementById("visual-clue-bar");
+        const clueIcons = document.getElementById("clue-icons");
+        const clueTarget = document.getElementById("clue-target");
+        const dock = document.getElementById("choices-dock");
+
+        clueIcons.innerHTML = "";
+        dock.innerHTML = "";
+
+        if (lvl.mode === "fraction") {
+          // عرض أيقونات الأطفال = ؟
+          for (let i = 0; i < lvl.kidsCount; i++) {
+            const chip = document.createElement("div");
+            chip.className = "clue-kid-chip";
+            chip.style.background = KID_STYLES[i % KID_STYLES.length].chipHex;
+            chip.style.animationDelay = `${i * 0.07}s`;
+            chip.textContent = "🧒";
+            clueIcons.appendChild(chip);
+          }
+          clueTarget.textContent = "؟";
+          clueBar.classList.remove("hidden");
+
+          // إنشاء أزرار الكسور الثلاثة
+          lvl.choices.forEach((frac) => {
+            const btn = document.createElement("button");
+            btn.className = "choice-card";
+            btn.innerHTML = `
+              <div class="fraction-visual">
+                <span class="num">${this.toArabicDigits(frac.num)}</span>
+                <span class="bar"></span>
+                <span class="den">${this.toArabicDigits(frac.den)}</span>
+              </div>
+              ${this.createMiniPieSVG(frac.den)}
+            `;
+            btn.addEventListener("click", () => this.handleFractionAnswer(frac, btn));
+            dock.appendChild(btn);
+          });
+        } else {
+          // المرحلة الخامسة: عرض الكسر 1/6 والبيتزا مقسومة، والطفل يختار عدد الأصدقاء
+          const sliceChip = document.createElement("div");
+          sliceChip.className = "clue-kid-chip";
+          sliceChip.style.background = "#f59e0b";
+          sliceChip.textContent = "🍕";
+          clueIcons.appendChild(sliceChip);
+
+          const fracLabel = document.createElement("span");
+          fracLabel.style.fontWeight = "900";
+          fracLabel.style.fontSize = "1.35rem";
+          fracLabel.style.color = "#b45309";
+          fracLabel.textContent = `١/${this.toArabicDigits(lvl.slices)}`;
+          clueIcons.appendChild(fracLabel);
+
+          clueTarget.textContent = "🧒 × ؟";
+          clueBar.classList.remove("hidden");
+
+          lvl.friendChoices.forEach((count) => {
+            const btn = document.createElement("button");
+            btn.className = "choice-card";
+            let headsHTML = "";
+            for (let k = 0; k < count; k++) {
+              headsHTML += `<span class="friend-mini-head" style="background:${KID_STYLES[k % KID_STYLES.length].chipHex}"></span>`;
+            }
+            btn.innerHTML = `
+              <div class="friends-choice-visual">
+                <span class="friends-count-num">${this.toArabicDigits(count)}</span>
+                <div class="friends-dots-row">${headsHTML}</div>
+              </div>
+            `;
+            btn.addEventListener("click", () => this.handleFriendsCountAnswer(count, btn));
+            dock.appendChild(btn);
+          });
+        }
+
+        dock.classList.remove("hidden");
+      }
+
+      toArabicDigits(num) {
+        return String(num).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+      }
+
+      createMiniPieSVG(den) {
+        const angle = (Math.PI * 2) / den;
+        const r = 12;
+        const cx = 14, cy = 14;
+        const x2 = cx + r * Math.cos(-Math.PI / 2 + angle);
+        const y2 = cy + r * Math.sin(-Math.PI / 2 + angle);
+        const largeArc = angle > Math.PI ? 1 : 0;
+        return `
+          <svg class="mini-pie-icon" viewBox="0 0 28 28">
+            <circle cx="14" cy="14" r="12" fill="#fed7aa" stroke="#ea580c" stroke-width="1.5"/>
+            <path d="M ${cx} ${cy} L ${cx} ${cy - r} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="#ea580c"/>
+          </svg>
+        `;
+      }
+
+      handleFractionAnswer(frac, btnEl) {
+        if (this.state !== "WAITING_ANSWER") return;
+        const lvl = LEVELS[this.currentLevelIdx];
+        const isCorrect = frac.num === lvl.correctFraction.num && frac.den === lvl.correctFraction.den;
+
+        if (isCorrect) {
+          btnEl.classList.add("correct-pop");
+          document.getElementById("clue-target").textContent = `${this.toArabicDigits(frac.num)}/${this.toArabicDigits(frac.den)}`;
+          this.triggerSuccessSequence(lvl.kidsCount);
+        } else {
+          this.triggerGentleRetry(btnEl);
+        }
+      }
+
+      handleFriendsCountAnswer(count, btnEl) {
+        if (this.state !== "WAITING_ANSWER") return;
+        const lvl = LEVELS[this.currentLevelIdx];
+        if (count === lvl.kidsCount) {
+          btnEl.classList.add("correct-pop");
+          document.getElementById("clue-target").textContent = `🧒 × ${this.toArabicDigits(count)}`;
+          this.triggerSuccessSequence(count);
+        } else {
+          this.triggerGentleRetry(btnEl);
+        }
+      }
+
+      triggerGentleRetry(btnEl) {
+        this.sound.playGentleTryAgain();
+        this.chef.encourageShake = 1.0;
+        btnEl.classList.remove("wrong-wobble");
+        void btnEl.offsetWidth; // إعادة تشغيل الحركة
+        btnEl.classList.add("wrong-wobble");
+      }
+
+      /**
+       * الحركة التفاعلية الأساسية:
+       * تتباعد قطاعات البيتزا بوضوح ويدخل كل طفل إلى قطاعه المحسوب هندسياً
+       */
+      triggerSuccessSequence(activeKidsCount) {
+        this.state = "ENTERING_SECTORS";
+        this.sound.playSuccessFanfare();
+
+        // زيادة النجوم وتحديث الشريط العلوي
+        this.stars += 1;
+        this.updateHUD(true);
+
+        // توسيع الفجوة بين قطاعات البيتزا ليظهر كل قطاع بشكل مستقل وواضح
+        this.pizza.targetSpread = 0.28;
+        this.pizza.glow = 1.0;
+        this.chef.happyJump = 1.0;
+
+        // تفعيل حركة دخول كل طفل إلى قطاعه الخاص
+        for (let i = 0; i < activeKidsCount; i++) {
+          const kid = this.kids[i];
+          if (kid) {
+            kid.entering = true;
+            kid.enterDelay = i * 0.24;
+            kid.enterProgress = 0;
+          }
+        }
+
+        // إطلاق نجوم احتفالية ثلاثية الأبعاد
+        this.spawnCelebrationStars(26);
+
+        setTimeout(() => {
+          document.getElementById("choices-dock").classList.add("hidden");
+        }, 650);
+      }
+
+      spawnCelebrationStars(count) {
+        const starColors = [
+          [1.0, 0.84, 0.10],
+          [1.0, 0.45, 0.20],
+          [0.25, 0.88, 0.55],
+          [0.30, 0.72, 1.0],
+          [0.98, 0.35, 0.70]
+        ];
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 1.2 + Math.random() * 2.6;
+          this.particles.push({
+            x: (Math.random() - 0.5) * 1.4,
+            y: 1.4 + Math.random() * 0.8,
+            z: (Math.random() - 0.5) * 1.4,
+            vx: Math.cos(angle) * speed,
+            vy: 3.5 + Math.random() * 3.0,
+            vz: Math.sin(angle) * speed,
+            rotY: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 8,
+            scale: 0.24 + Math.random() * 0.16,
+            color: starColors[i % starColors.length],
+            life: 2.2 + Math.random() * 1.0
+          });
+        }
+      }
+
+      updateHUD(markCurrentDone = false) {
+        document.getElementById("star-count").textContent = this.toArabicDigits(this.stars);
+        const dots = document.querySelectorAll(".level-dot");
+        dots.forEach((dot, i) => {
+          dot.classList.remove("active", "done");
+          if (i < this.currentLevelIdx || (markCurrentDone && i === this.currentLevelIdx)) {
+            dot.classList.add("done");
+          } else if (i === this.currentLevelIdx) {
+            dot.classList.add("active");
+          }
+        });
+      }
+
+      showVictory() {
+        this.sound.playSuccessFanfare();
+        this.spawnCelebrationStars(45);
+        document.getElementById("btn-next-level").classList.add("hidden");
+        document.getElementById("visual-clue-bar").classList.add("hidden");
+        document.getElementById("victory-screen").classList.remove("hidden");
+      }
+
+      // ==========================================================================
+      // 7. تحديث الفيزياء والحركات السلسة في كل إطار
+      // ==========================================================================
+      update(dt) {
+        const lvl = LEVELS[this.currentLevelIdx];
+
+        // تنعيم حركة الكاميرا
+        this.camPitch += (this.targetCamPitch - this.camPitch) * Math.min(1, dt * 5);
+        this.camDist += (this.targetCamDist - this.camDist) * Math.min(1, dt * 5);
+
+        // تحديث تباعد قطاعات البيتزا وتوهجها
+        this.pizza.spread += (this.pizza.targetSpread - this.pizza.spread) * Math.min(1, dt * 5.5);
+        if (this.pizza.glow > 0) {
+          this.pizza.glow = Math.max(0, this.pizza.glow - dt * 0.7);
+        }
+
+        // تحديث حركات الشيف
+        if (this.chef.happyJump > 0) {
+          this.chef.happyJump = Math.max(0, this.chef.happyJump - dt * 1.4);
+        }
+        if (this.chef.encourageShake > 0) {
+          this.chef.encourageShake = Math.max(0, this.chef.encourageShake - dt * 2.2);
+        }
+        this.chef.blinkTimer -= dt;
+        if (this.chef.blinkTimer < -0.14) {
+          this.chef.blinkTimer = 2.6 + Math.random() * 2.0;
+        }
+
+        // حالة تقطيع البيتزا بواسطة الشيف
+        if (this.state === "SLICING") {
+          this.chef.knifeProgress += dt * 2.35;
+          if (this.chef.knifeProgress >= 1.0) {
+            this.chef.knifeProgress = 0;
+            this.pizza.visibleCuts++;
+            this.sound.playSlice();
+
+            if (this.pizza.visibleCuts >= lvl.slices) {
+              this.pizza.targetSpread = 0.07; // فجوة خفيفة تظهر خطوط القطع بوضوح
+              this.state = "WAITING_ANSWER";
+              this.renderChoicesUI();
+            }
+          }
+        }
+
+        // تحديث حركة الأطفال
+        let allEntered = true;
+        for (const kid of this.kids) {
+          kid.bobPhase += dt * 4.2;
+          kid.blinkTimer -= dt;
+          if (kid.blinkTimer < -0.14) {
+            kid.blinkTimer = 2.2 + Math.random() * 2.5;
+          }
+
+          if (kid.entering && !kid.inSector) {
+            allEntered = false;
+            if (kid.enterDelay > 0) {
+              kid.enterDelay -= dt;
+            } else {
+              if (kid.enterProgress === 0) {
+                this.sound.playHop(kid.index);
+              }
+              kid.enterProgress = Math.min(1, kid.enterProgress + dt * 1.35);
+              const t = kid.enterProgress;
+              // منحنى حركة سلس (EaseInOutCubic)
+              const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+              kid.x = kid.startX + (kid.targetX - kid.startX) * ease;
+              kid.z = kid.startZ + (kid.targetZ - kid.startZ) * ease;
+
+              // قفزة رشيقة للصعود فوق الطاولة إلى داخل قطاع البيتزا
+              const arcHeight = Math.sin(t * Math.PI) * 1.35;
+              const surfaceY = ease * 1.16; // ارتفاع سطح البيتزا فوق الطاولة
+              kid.y = surfaceY + arcHeight;
+
+              // استدارة الطفل نحو مركز البيتزا ثم نحو الكاميرا عند الوصول
+              const moveAngle = Math.atan2(kid.targetX - kid.startX, kid.targetZ - kid.startZ);
+              const faceFrontAngle = 0;
+              kid.rotY = moveAngle * (1 - ease) + faceFrontAngle * ease;
+
+              if (kid.enterProgress >= 1) {
+                kid.inSector = true;
+                kid.hasPlate = true;
+                kid.y = 1.16;
+                this.spawnCelebrationStars(6);
+              }
+            }
+          } else if (kid.inSector) {
+            // قفزة احتفالية سعيدة داخل قطاعه المخصص
+            kid.y = 1.16 + Math.abs(Math.sin(kid.bobPhase * 1.4)) * 0.14;
+          } else {
+            // حركة انتظار لطيفة حول الطاولة
+            allEntered = false;
+            kid.y = Math.abs(Math.sin(kid.bobPhase)) * 0.06;
+          }
+        }
+
+        if (this.state === "ENTERING_SECTORS" && allEntered) {
+          this.state = "CELEBRATING";
+          document.getElementById("btn-next-level").classList.remove("hidden");
+        }
+
+        // تحديث النجوم الاحتفالية المتطايرة
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            this.particles.splice(i, 1);
+            continue;
+          }
+          p.vy -= 7.8 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.z += p.vz * dt;
+          p.rotY += p.rotSpeed * dt;
+          if (p.y < 1.15) {
+            p.y = 1.15;
+            p.vy = Math.abs(p.vy) * 0.45;
+          }
+        }
+      }
+
+      // ==========================================================================
+      // 8. رسم المشهد ثلاثي الأبعاد الكامل (المطعم، الطاولة، البيتزا، الشيف، الأطفال)
+      // ==========================================================================
+      render(timeSec) {
+        const aspect = this.engine.resize();
+        const proj = Mat4.create();
+        Mat4.perspective(proj, (42 * Math.PI) / 180, aspect, 0.1, 60.0);
+
+        const eyeX = Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+        const eyeY = Math.sin(this.camPitch) * this.camDist + 1.3;
+        const eyeZ = Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+
+        const view = Mat4.create();
+        Mat4.lookAt(view, [eyeX, eyeY, eyeZ], [0, 1.15, -0.2], [0, 1, 0]);
+
+        const viewProj = Mat4.create();
+        Mat4.multiply(viewProj, proj, view);
+
+        this.engine.beginFrame(viewProj, [eyeX, eyeY, eyeZ]);
+
+        const m = Mat4.create();
+
+        // 1. أرضية المطعم (بلاط شطرنجي ملون ودافئ)
+        const tileSize = 1.6;
+        for (let gx = -5; gx <= 5; gx++) {
+          for (let gz = -5; gz <= 5; gz++) {
+            const isEven = (gx + gz) % 2 === 0;
+            const col = isEven ? [0.98, 0.94, 0.86] : [0.89, 0.42, 0.28];
+            Mat4.fromTRS(m, [gx * tileSize, -0.05, gz * tileSize], [0, 0, 0], [tileSize, 0.1, tileSize]);
+            this.engine.draw("box", m, col, [0, 0, 0], 12);
+          }
+        }
+
+        // جدار خلفي دافئ للمطعم مع رفوف زينة
+        Mat4.fromTRS(m, [0, 3.2, -5.8], [0, 0, 0], [18, 6.6, 0.3]);
+        this.engine.draw("box", m, [0.99, 0.85, 0.62], [0, 0, 0], 8);
+
+        // إفريز خشبي على الجدار
+        Mat4.fromTRS(m, [0, 1.5, -5.6], [0, 0, 0], [18, 0.22, 0.36]);
+        this.engine.draw("box", m, [0.58, 0.30, 0.14], [0, 0, 0], 16);
+
+        // 2. الطاولة الدائرية الخشبية في منتصف المطعم
+        // قاعدة الطاولة
+        Mat4.fromTRS(m, [0, 0.48, 0], [0, 0, 0], [0.95, 0.96, 0.95]);
+        this.engine.draw("cylinder", m, [0.46, 0.24, 0.11], [0, 0, 0], 18);
+
+        Mat4.fromTRS(m, [0, 0.06, 0], [0, 0, 0], [2.4, 0.12, 2.4]);
+        this.engine.draw("cylinder", m, [0.42, 0.21, 0.09], [0, 0, 0], 18);
+
+        // سطح الطاولة الدائري الكبير
+        Mat4.fromTRS(m, [0, 0.98, 0], [0, 0, 0], [6.6, 0.18, 6.6]);
+        this.engine.draw("cylinder", m, [0.76, 0.46, 0.22], [0, 0, 0], 22);
+
+        // حافة الطاولة الذهبية
+        Mat4.fromTRS(m, [0, 0.96, 0], [0, 0, 0], [6.72, 0.12, 6.72]);
+        this.engine.draw("cylinder", m, [0.58, 0.32, 0.14], [0, 0, 0], 22);
+
+        // لوح تقديم البيتزا الخشبي الدائري
+        Mat4.fromTRS(m, [0, 1.09, 0], [0, 0, 0], [5.15, 0.06, 5.15]);
+        this.engine.draw("cylinder", m, [0.92, 0.74, 0.48], [0, 0, 0], 18);
+
+        // مقبض لوح البيتزا
+        Mat4.fromTRS(m, [-2.9, 1.09, 0], [0, 0, 0], [1.1, 0.06, 0.45]);
+        this.engine.draw("box", m, [0.88, 0.68, 0.42], [0, 0, 0], 18);
+
+        // 3. رسم البيتزا ثلاثية الأبعاد المقسمة إلى قطاعات متساوية
+        this.renderPizza(m);
+
+        // 4. رسم الشيف اللطيف خلف الطاولة مع سكين البيتزا
+        this.renderChef(m, timeSec);
+
+        // 5. رسم الأطفال ثلاثيي الأبعاد (بتصغير لطيف عند دخولهم قطاع البيتزا ليظهروا بوضوح داخل شرائحهم)
+        for (const kid of this.kids) {
+          this.renderKid(m, kid);
+        }
+
+        // 6. رسم النجوم الاحتفالية
+        for (const p of this.particles) {
+          Mat4.fromTRS(m, [p.x, p.y, p.z], [0, p.rotY, 0], [p.scale, p.scale, p.scale]);
+          this.engine.draw("star", m, p.color, [p.color[0]*0.35, p.color[1]*0.35, p.color[2]*0.35], 40);
+        }
+      }
+
+      renderPizza(m) {
+        const n = this.pizza.slices;
+        const sectorAngle = (Math.PI * 2) / n;
+        const baseY = 1.18;
+
+        for (let i = 0; i < n; i++) {
+          const centerAngle = (i + 0.5) * sectorAngle;
+          // إزاحة كل قطاع للخارج بمقدار spread لإظهار حدود القطاعات بوضوح
+          const offsetDist = this.pizza.spread;
+          const ox = Math.cos(centerAngle) * offsetDist;
+          const oz = Math.sin(centerAngle) * offsetDist;
+
+          // توهج ناعم عند نجاح التوزيع
+          const glowBoost = this.pizza.glow * 0.16;
+          const isOccupied = this.kids[i] && this.kids[i].inSector;
+          const emissive = isOccupied ? [0.14 + glowBoost, 0.11 + glowBoost, 0.02] : [glowBoost, glowBoost * 0.8, 0];
+
+          // 1. العجينة السفلية
+          Mat4.fromTRS(m, [ox, baseY, oz], [0, -centerAngle, 0], [1, 1, 1]);
+          this.engine.draw("wedgeBase", m, [0.92, 0.72, 0.42], emissive, 14);
+
+          // 2. الحافة الذهبية المرتفعة (Golden Crust)
+          Mat4.fromTRS(m, [ox, baseY + 0.06, oz], [0, -centerAngle, 0], [1, 1, 1]);
+          this.engine.draw("wedgeCrust", m, [0.86, 0.54, 0.20], emissive, 18);
+
+          // 3. طبقة الجبن الذائب (Melted Cheese)
+          Mat4.fromTRS(m, [ox, baseY + 0.08, oz], [0, -centerAngle, 0], [1, 1, 1]);
+          this.engine.draw("wedgeCheese", m, [1.0, 0.84, 0.18], emissive, 38);
+
+          // 4. مكونات البيتزا فوق كل قطاع (بيبروني، زيتون، وأوراق ريحان)
+          const r1 = 0.88;
+          const px1 = ox + Math.cos(centerAngle) * r1;
+          const pz1 = oz + Math.sin(centerAngle) * r1;
+          Mat4.fromTRS(m, [px1, baseY + 0.13, pz1], [0, 0, 0], [0.34, 0.04, 0.34]);
+          this.engine.draw("cylinder", m, [0.84, 0.16, 0.14], emissive, 28);
+
+          const r2 = 1.52;
+          const aLeft = centerAngle - sectorAngle * 0.18;
+          const px2 = ox + Math.cos(aLeft) * r2;
+          const pz2 = oz + Math.sin(aLeft) * r2;
+          Mat4.fromTRS(m, [px2, baseY + 0.13, pz2], [0, 0, 0], [0.32, 0.04, 0.32]);
+          this.engine.draw("cylinder", m, [0.84, 0.16, 0.14], emissive, 28);
+
+          // ورقة ريحان خضراء طازجة
+          const aRight = centerAngle + sectorAngle * 0.18;
+          const bx = ox + Math.cos(aRight) * 1.42;
+          const bz = oz + Math.sin(aRight) * 1.42;
+          Mat4.fromTRS(m, [bx, baseY + 0.14, bz], [0, -aRight, 0.2], [0.24, 0.03, 0.14]);
+          this.engine.draw("sphere", m, [0.16, 0.68, 0.24], emissive, 20);
+        }
+
+        // خطوط القطع الواضحة أثناء تقطيع الشيف وقبل تباعد القطاعات
+        for (let c = 0; c < this.pizza.visibleCuts; c++) {
+          const cutAngle = c * sectorAngle;
+          const lineX = Math.cos(cutAngle) * 1.15;
+          const lineZ = Math.sin(cutAngle) * 1.15;
+          Mat4.fromTRS(m, [lineX, baseY + 0.13, lineZ], [0, -cutAngle, 0], [2.32, 0.025, 0.035]);
+          this.engine.draw("box", m, [0.55, 0.22, 0.08], [0.25, 0.1, 0], 10);
+        }
+      }
+
+      renderChef(m, timeSec) {
+        const jumpY = Math.sin(this.chef.happyJump * Math.PI) * 0.35;
+        const shakeRot = Math.sin(this.chef.encourageShake * Math.PI * 4) * 0.18;
+        const idleBob = Math.sin(timeSec * 3.0) * 0.03;
+
+        const cx = 0;
+        const cy = 1.05 + jumpY + idleBob;
+        const cz = -3.85;
+
+        // جسم الشيف بالزي الأبيض
+        Mat4.fromTRS(m, [cx, cy + 0.72, cz], [0, shakeRot, 0], [1.15, 1.35, 0.95]);
+        this.engine.draw("cylinder", m, [0.98, 0.98, 0.99], [0, 0, 0], 18);
+
+        // أزرار زي الطهاة
+        for (let b = 0; b < 3; b++) {
+          Mat4.fromTRS(m, [cx - 0.14, cy + 0.45 + b * 0.24, cz + 0.46], [0, 0, 0], [0.09, 0.09, 0.06]);
+          this.engine.draw("sphere", m, [0.22, 0.22, 0.26], [0, 0, 0], 24);
+        }
+
+        // منديل الرقبة الأحمر الأنيق
+        Mat4.fromTRS(m, [cx, cy + 1.38, cz], [0, 0, 0], [0.78, 0.16, 0.75]);
+        this.engine.draw("cylinder", m, [0.92, 0.18, 0.18], [0, 0, 0], 20);
+
+        // رأس الشيف
+        const headY = cy + 1.88;
+        Mat4.fromTRS(m, [cx, headY, cz], [0.08, shakeRot, 0], [0.95, 0.92, 0.92]);
+        this.engine.draw("sphere", m, [0.98, 0.80, 0.66], [0, 0, 0], 20);
+
+        // العيون المعبرة (تغمض وتفتح بشكل طبيعي)
+        const eyeScaleY = this.chef.blinkTimer < 0 ? 0.02 : 0.13;
+        Mat4.fromTRS(m, [cx - 0.18, headY + 0.06, cz + 0.42], [0, 0, 0], [0.11, eyeScaleY, 0.08]);
+        this.engine.draw("sphere", m, [0.12, 0.10, 0.10], [0, 0, 0], 32);
+        Mat4.fromTRS(m, [cx + 0.18, headY + 0.06, cz + 0.42], [0, 0, 0], [0.11, eyeScaleY, 0.08]);
+        this.engine.draw("sphere", m, [0.12, 0.10, 0.10], [0, 0, 0], 32);
+
+        // شارب الشيف اللطيف وابتسامته
+        Mat4.fromTRS(m, [cx - 0.11, headY - 0.11, cz + 0.44], [0, 0, 0.25], [0.22, 0.08, 0.09]);
+        this.engine.draw("sphere", m, [0.35, 0.20, 0.12], [0, 0, 0], 16);
+        Mat4.fromTRS(m, [cx + 0.11, headY - 0.11, cz + 0.44], [0, 0, -0.25], [0.22, 0.08, 0.09]);
+        this.engine.draw("sphere", m, [0.35, 0.20, 0.12], [0, 0, 0], 16);
+
+        // قبعة الشيف البيضاء المنتفخة
+        Mat4.fromTRS(m, [cx, headY + 0.48, cz], [0, 0, 0], [0.76, 0.36, 0.76]);
+        this.engine.draw("cylinder", m, [0.99, 0.99, 1.0], [0, 0, 0], 16);
+        Mat4.fromTRS(m, [cx, headY + 0.76, cz], [0, 0, 0], [1.05, 0.56, 1.02]);
+        this.engine.draw("sphere", m, [1.0, 1.0, 1.0], [0, 0, 0], 16);
+
+        // الذراع اليمنى للشيف مع قطاعة البيتزا الدوارة (Pizza Cutter)
+        let armPitch = -0.35;
+        let cutterX = cx + 0.68;
+        let cutterY = cy + 1.05;
+        let cutterZ = cz + 0.65;
+
+        if (this.state === "SLICING") {
+          const n = this.pizza.slices;
+          const cutAngle = (this.pizza.visibleCuts / n) * Math.PI * 2;
+          const p = this.chef.knifeProgress;
+          const rad = (1 - p) * 2.2;
+          cutterX = Math.cos(cutAngle) * rad;
+          cutterZ = Math.sin(cutAngle) * rad;
+          cutterY = 1.38 + Math.sin(p * Math.PI) * 0.35;
+          armPitch = -0.85;
+        }
+
+        // ذراع الشيف اليسرى (تلوح بفرح عند النجاح)
+        const leftWave = this.chef.happyJump > 0 ? Math.sin(timeSec * 16) * 0.5 + 0.8 : 0.2;
+        Mat4.fromTRS(m, [cx - 0.66, cy + 1.02, cz + 0.15], [0, 0, leftWave], [0.24, 0.68, 0.24]);
+        this.engine.draw("cylinder", m, [0.98, 0.98, 0.99], [0, 0, 0], 16);
+
+        // ذراع الشيف اليمنى
+        Mat4.fromTRS(m, [cx + 0.66, cy + 1.02, cz + 0.25], [armPitch, 0, -0.2], [0.24, 0.68, 0.24]);
+        this.engine.draw("cylinder", m, [0.98, 0.98, 0.99], [0, 0, 0], 16);
+
+        // قطاعة البيتزا (مقبض أحمر + قرص معدني لامع)
+        Mat4.fromTRS(m, [cutterX, cutterY + 0.16, cutterZ], [0.4, 0, 0], [0.11, 0.38, 0.11]);
+        this.engine.draw("cylinder", m, [0.92, 0.18, 0.18], [0, 0, 0], 24);
+        Mat4.fromTRS(m, [cutterX, cutterY, cutterZ], [0, 0, Math.PI * 0.5], [0.34, 0.04, 0.34]);
+        this.engine.draw("cylinder", m, [0.85, 0.88, 0.92], [0.1, 0.1, 0.1], 48);
+      }
+
+      renderKid(m, kid) {
+        // عندما يدخل الطفل داخل قطاع البيتزا، يصبح بحجم مناسب لطيف يقف/يجلس بوضوح داخل شريحته
+        const shrink = kid.inSector ? 0.56 : (kid.entering ? 1.0 - kid.enterProgress * 0.44 : 1.0);
+        const kx = kid.x;
+        const ky = kid.y;
+        const kz = kid.z;
+        const s = kid.style;
+
+        // الساقان والحذاء
+        const walkSwing = (kid.entering && !kid.inSector) ? Math.sin(kid.enterProgress * Math.PI * 6) * 0.35 : 0;
+        Mat4.fromTRS(m, [kx - 0.14 * shrink, ky + 0.24 * shrink, kz], [walkSwing, kid.rotY, 0], [0.18 * shrink, 0.48 * shrink, 0.18 * shrink]);
+        this.engine.draw("cylinder", m, [0.22, 0.32, 0.52], [0, 0, 0], 14);
+
+        Mat4.fromTRS(m, [kx + 0.14 * shrink, ky + 0.24 * shrink, kz], [-walkSwing, kid.rotY, 0], [0.18 * shrink, 0.48 * shrink, 0.18 * shrink]);
+        this.engine.draw("cylinder", m, [0.22, 0.32, 0.52], [0, 0, 0], 14);
+
+        // الجذع (قميص ملون)
+        Mat4.fromTRS(m, [kx, ky + 0.68 * shrink, kz], [0, kid.rotY, 0], [0.58 * shrink, 0.56 * shrink, 0.46 * shrink]);
+        this.engine.draw("cylinder", m, s.shirt, [0, 0, 0], 18);
+
+        // الذراعان
+        const armRaise = kid.inSector ? 0.65 : 0.15;
+        Mat4.fromTRS(m, [kx - 0.36 * shrink, ky + 0.72 * shrink, kz], [0, kid.rotY, armRaise], [0.15 * shrink, 0.44 * shrink, 0.15 * shrink]);
+        this.engine.draw("cylinder", m, s.shirt, [0, 0, 0], 16);
+
+        Mat4.fromTRS(m, [kx + 0.36 * shrink, ky + 0.72 * shrink, kz], [0, kid.rotY, -armRaise], [0.15 * shrink, 0.44 * shrink, 0.15 * shrink]);
+        this.engine.draw("cylinder", m, s.shirt, [0, 0, 0], 16);
+
+        // الرأس
+        const headY = ky + 1.22 * shrink;
+        Mat4.fromTRS(m, [kx, headY, kz], [0, kid.rotY, 0], [0.64 * shrink, 0.62 * shrink, 0.62 * shrink]);
+        this.engine.draw("sphere", m, s.skin, [0, 0, 0], 20);
+
+        // الشعر أو القبعة اللطيفة
+        Mat4.fromTRS(m, [kx, headY + 0.12 * shrink, kz - 0.04 * shrink], [0, kid.rotY, 0], [0.68 * shrink, 0.48 * shrink, 0.68 * shrink]);
+        this.engine.draw("sphere", m, s.hair, [0, 0, 0], 14);
+
+        if (s.hat) {
+          Mat4.fromTRS(m, [kx, headY + 0.28 * shrink, kz], [0, kid.rotY, 0], [0.72 * shrink, 0.18 * shrink, 0.72 * shrink]);
+          this.engine.draw("cylinder", m, s.shirt, [0, 0, 0], 18);
+        }
+
+        // عينا الطفل
+        const eyeH = kid.blinkTimer < 0 ? 0.015 * shrink : 0.085 * shrink;
+        const sinY = Math.sin(kid.rotY), cosY = Math.cos(kid.rotY);
+        const fwdZ = 0.28 * shrink;
+        const sideX = 0.12 * shrink;
+
+        const ex1 = kx + sinY * fwdZ - cosY * sideX;
+        const ez1 = kz + cosY * fwdZ + sinY * sideX;
+        Mat4.fromTRS(m, [ex1, headY + 0.02 * shrink, ez1], [0, kid.rotY, 0], [0.08 * shrink, eyeH, 0.06 * shrink]);
+        this.engine.draw("sphere", m, [0.1, 0.1, 0.12], [0, 0, 0], 32);
+
+        const ex2 = kx + sinY * fwdZ + cosY * sideX;
+        const ez2 = kz + cosY * fwdZ - sinY * sideX;
+        Mat4.fromTRS(m, [ex2, headY + 0.02 * shrink, ez2], [0, kid.rotY, 0], [0.08 * shrink, eyeH, 0.06 * shrink]);
+        this.engine.draw("sphere", m, [0.1, 0.1, 0.12], [0, 0, 0], 32);
+
+        // طبق صغير في يد الطفل عند استقراره داخل قطاع البيتزا
+        if (kid.hasPlate) {
+          const px = kx + sinY * 0.36 * shrink;
+          const pz = kz + cosY * 0.36 * shrink;
+          Mat4.fromTRS(m, [px, ky + 0.56 * shrink, pz], [0, 0, 0], [0.34 * shrink, 0.04 * shrink, 0.34 * shrink]);
+          this.engine.draw("cylinder", m, [1.0, 1.0, 1.0], [0.1, 0.1, 0.1], 36);
+        }
+      }
+
+      loop(now) {
+        const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+        this.lastTime = now;
+
+        this.update(dt);
+        this.render(now / 1000);
+
+        requestAnimationFrame((t) => this.loop(t));
+      }
+    }
+
+    // تشغيل اللعبة فور تحميل الصفحة بالكامل
+    window.addEventListener("load", () => {
+      window.pizzaGame = new PizzaAdventureGame();
+    });
+  </script>
+</body>
+</html>
